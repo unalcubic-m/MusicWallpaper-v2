@@ -533,6 +533,7 @@ class MainActivity : AppCompatActivity() {
         var currentBlurColorTintPercent = prefs.getInt("blur_color_tint_percent", 0).coerceIn(0, 100)
         var currentProgressiveFarBlur = prefs.getBoolean("progressive_far_blur_enabled", false)
         var directArt = prefs.getBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true)
+        var coverBackground = CoverSettings.background(prefs)
         var currentForceSquareCover = prefs.getBoolean("force_square_cover", false)
         var currentExpansionPercent = prefs.getInt("cover_expansion_percent", 0).coerceIn(0, 100)
         var currentHomeExpansionPercent = if (prefs.contains("home_cover_expansion_percent")) {
@@ -654,6 +655,7 @@ class MainActivity : AppCompatActivity() {
             updatePreviewModePills()
             livePreviewStage?.updateParams(
                 directArt = directArt,
+                coverBackground = coverBackground,
                 lockTopOffsetPercent = currentOffsetPercent,
                 homeTopOffsetPercent = currentHomeOffsetPercent,
                 lockBlurPercent = currentBlurPercent,
@@ -1767,6 +1769,23 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             visibility = if (directArt) View.GONE else View.VISIBLE
         }
+        val backgroundControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (directArt) View.VISIBLE else View.GONE
+            addView(createThinDivider())
+            addView(createSectionLabel(getString(R.string.cover_background)))
+            addView(coverChoices(
+                listOf(getString(R.string.cover_black), getString(R.string.cover_blur), getString(R.string.cover_drift)),
+                coverBackground
+            ) { selected ->
+                coverBackground = selected
+                prefs.edit().putInt(CoverSettings.BACKGROUND, selected).apply()
+                refreshLivePreview()
+                notifySettingsChanged()
+            })
+            addView(createSpacer(6))
+            addView(createCardDescription(getString(R.string.cover_backdrop_help)))
+        }
         val originalRow = createSwitchRow(
             title = getString(R.string.direct_art_title),
             desc = getString(R.string.direct_art_desc),
@@ -1775,10 +1794,25 @@ class MainActivity : AppCompatActivity() {
             directArt = checked
             prefs.edit().putBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, checked).apply()
             effects.visibility = if (checked) View.GONE else View.VISIBLE
+            backgroundControls.visibility = if (checked) View.VISIBLE else View.GONE
             refreshLivePreview()
             notifySettingsChanged()
         }
-        tabAppearanceContainer.addView(createCardLayout().apply { addView(originalRow.container) })
+        tabAppearanceContainer.addView(createCardLayout().apply {
+            addView(originalRow.container)
+            addView(backgroundControls)
+        })
+        tabAppearanceContainer.addView(createSpacer(10))
+        tabAppearanceContainer.addView(createCardLayout().apply {
+            addView(createSectionLabel(getString(R.string.cover_resolution)))
+            addView(coverChoices(CoverSettings.limits.map { "$it px" },
+                CoverSettings.limits.indexOf(CoverSettings.limit(prefs))) { selected ->
+                prefs.edit().putInt(CoverSettings.LIMIT, CoverSettings.limits[selected]).apply()
+                notifySettingsChanged()
+            })
+            addView(createSpacer(6))
+            addView(createCardDescription(getString(R.string.cover_resolution_help)))
+        })
         tabAppearanceContainer.addView(createSpacer(10))
         tabAppearanceContainer.addView(effects)
         effects.addView(presetsCard)
@@ -3452,9 +3486,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         private var directArt = true
+        private var coverBackground = CoverSettings.DRIFT
+        private val power = context.getSystemService(android.os.PowerManager::class.java)
 
         fun updateParams(
             directArt: Boolean,
+            coverBackground: Int,
             lockTopOffsetPercent: Int,
             homeTopOffsetPercent: Int,
             lockBlurPercent: Int,
@@ -3477,6 +3514,7 @@ class MainActivity : AppCompatActivity() {
             lockscreenOnlyMode: Boolean
         ) {
             this.directArt = directArt
+            this.coverBackground = coverBackground
             lockTopOffsetFrac = lockTopOffsetPercent.coerceIn(0, 60) / 100f
             homeTopOffsetFrac = homeTopOffsetPercent.coerceIn(0, 60) / 100f
             lockBlurFrac = lockBlurPercent.coerceIn(20, 100) / 100f
@@ -3730,6 +3768,23 @@ class MainActivity : AppCompatActivity() {
             if (directArt && !(isHomePreview && lockscreenOnlyMode)) {
                 canvas.drawColor(Color.BLACK)
                 if (realSharp != null && !realSharp.isRecycled) {
+                    if (coverBackground != CoverSettings.BLACK && realBlur != null && !realBlur.isRecycled) {
+                        canvas.save()
+                        if (coverBackground == CoverSettings.DRIFT && isShown && hasWindowFocus() &&
+                            power?.isPowerSaveMode != true && ValueAnimator.areAnimatorsEnabled()
+                        ) {
+                            val t = android.os.SystemClock.uptimeMillis() / 1000.0
+                            val zoom = 1f / (0.80f + 0.025f * kotlin.math.sin(t * 0.23).toFloat())
+                            canvas.scale(zoom, zoom, rect.centerX(), rect.centerY())
+                            canvas.translate(-pw * 0.078f * kotlin.math.sin(t * 0.23).toFloat(),
+                                -ph * 0.078f * kotlin.math.cos(t * 0.17).toFloat())
+                            postInvalidateDelayed(66L)
+                        }
+                        bitmapPaint.colorFilter = null
+                        bitmapPaint.alpha = 184
+                        drawBitmapCenterCrop(canvas, realBlur, rect, bitmapPaint)
+                        canvas.restore()
+                    }
                     val scale = min(pw / realSharp.width, ph / realSharp.height)
                     val dx = (pw - realSharp.width * scale) / 2
                     val dy = (ph - realSharp.height * scale) / 2
@@ -4387,7 +4442,9 @@ class MainActivity : AppCompatActivity() {
                 val root = JSONObject().apply {
                     put(BlurVideoWallpaperService.KEY_DIRECT_ART, prefs.getBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true))
                     put("app", "MusicWallpaper")
-                    put("schema_version", 11)
+                    put("schema_version", 12)
+                    put(CoverSettings.BACKGROUND, CoverSettings.background(prefs))
+                    put(CoverSettings.LIMIT, CoverSettings.limit(prefs))
                     put("app_theme_mode", prefs.getInt("app_theme_mode", 0))
                     put("top_offset_percent", savedTopOffset)
                     put("home_top_offset_percent", savedHomeTopOffset)
@@ -4466,6 +4523,12 @@ class MainActivity : AppCompatActivity() {
                 // A backup can change exclusions. Require a new opt-in before sharing any media.
                 val editor = prefs.edit().remove(ArtworkPolicy.MODE_KEY)
 
+                if (json.has(CoverSettings.BACKGROUND)) {
+                    editor.putInt(CoverSettings.BACKGROUND, CoverSettings.background(json.optInt(CoverSettings.BACKGROUND)))
+                }
+                if (json.has(CoverSettings.LIMIT)) {
+                    editor.putInt(CoverSettings.LIMIT, CoverSettings.limit(json.optInt(CoverSettings.LIMIT)))
+                }
                 if (json.has(BlurVideoWallpaperService.KEY_DIRECT_ART)) {
                     editor.putBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, json.optBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true))
                 }
@@ -5575,6 +5638,43 @@ class MainActivity : AppCompatActivity() {
         val helpVisibility = if (granted) View.GONE else View.VISIBLE
         btnRestrictedHelp?.visibility = helpVisibility
         restrictedHelpSpacer?.visibility = helpVisibility
+    }
+
+    private fun coverChoices(labels: List<String>, initial: Int, choose: (Int) -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun select(index: Int) {
+            for (i in labels.indices) {
+                val option = row.getChildAt(i) as TextView
+                val active = i == index
+                option.isSelected = active
+                option.setTextColor(if (active) palette.accentOnPrimary else palette.bodyText)
+                option.background = GradientDrawable().apply {
+                    cornerRadius = dp(99).toFloat()
+                    setColor(if (active) palette.accent else palette.pillUnselectedBg)
+                    if (!active) setStroke(dp(1), palette.pillUnselectedStroke)
+                }
+            }
+        }
+        labels.forEachIndexed { index, label ->
+            row.addView(TextView(this).apply {
+                text = label
+                gravity = Gravity.CENTER
+                minHeight = dp(48)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (index != labels.lastIndex) marginEnd = dp(6)
+                }
+                setOnClickListener {
+                    if (!isSelected) {
+                        select(index)
+                        choose(index)
+                    }
+                }
+            })
+        }
+        select(initial)
+        return row
     }
 
     private fun createCardLayout(): LinearLayout {

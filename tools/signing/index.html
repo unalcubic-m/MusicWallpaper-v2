@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>MusicWallpaper · Set up signing</title>
+<style>
+:root{color-scheme:dark;background:#10121b;color:#f4f6ff;font:16px/1.55 system-ui,sans-serif}
+body{max-width:32rem;margin:auto;padding:1.5rem 1.1rem 5rem}
+header{display:flex;align-items:center;gap:.8rem;text-transform:uppercase;color:#ffc796;font-size:.78rem;font-weight:750;letter-spacing:.11em}
+i{width:2.5rem;height:2.5rem;border-radius:11px;background:radial-gradient(#292c7e 10%,#fa6840 11% 30%,#ffb464 31% 56%,#313690 57%)}
+h1{line-height:1.15;font-size:2rem;letter-spacing:-.04em;margin:.9em 0 .4em}
+h2{font-size:1.17rem;margin-top:1.5rem}p,li,small{color:#cdd0df}strong,b{color:white}
+label,small,output,code{display:block}input,button,a.button{font:inherit;box-sizing:border-box;border-radius:.8rem;width:100%;padding:.8rem;margin:.5rem 0;display:block}
+input,textarea{background:#1d2031;border:1px solid #62687c;color:inherit}
+button,a.button{font-weight:680;border:0;text-decoration:none;text-align:center;background:#363e62;color:#f4f6ff;cursor:pointer}
+button.main,a.main{color:#2d1e16;background:#ffc797}button:disabled{opacity:.55}
+details{padding:1rem 0;border-block:1px solid #383c4d;margin-top:1rem}summary{cursor:pointer}
+code,output{overflow-wrap:anywhere;color:#ffcc9d}output{padding-top:.6rem}li{padding:.3rem 0}ol{padding-left:1.25rem}
+textarea{width:100%;height:5rem}a{color:#b4ceff}
+</style><script src="setup.js" defer></script></head>
+<body><header><i></i>MusicWallpaper Personal</header>
+<h1>Keep the same signing key</h1>
+<p>Generate one key on this phone. Keep it for every update. This page uses your browser’s cryptography and sends no key or password to the server.</p>
+<section id="start">
+<h2>1 &nbsp; Save your backup</h2>
+<p>Pick a long, unique password and save it in a password manager. You’ll need it if you ever restore your key. GitHub will only need the copied secret.</p>
+<label>Backup password<input id="password" type="password" autocomplete="new-password" minlength="14" placeholder="At least 14 characters"></label>
+<label>Repeat password<input id="confirmPassword" type="password" autocomplete="new-password"></label>
+<button class="main" id="generate">Create key and download backup</button>
+<details><summary>Already have a backup? Restore it here</summary>
+<p>Choose your encrypted JSON file. Enter its password in the first box above.</p>
+<input type="file" id="file"><button id="restore">Restore existing key</button></details>
+</section>
+<output id="status" aria-live="polite"></output>
+<section hidden id="ready">
+<p>Keep the downloaded JSON file and its password in separate safe places. Check Downloads before leaving this page.</p>
+<button id="download">Download encrypted backup again</button>
+<h2>2 &nbsp; Add the GitHub secret</h2>
+<ol><li>Tap <b>Copy secret value</b>. The clipboard will hold the private signing key. Keep it private.</li>
+<li>Open GitHub below. Tap <b>New repository secret</b>.</li>
+<li>Enter <b>MW_SIGNING_KEY</b> as the name. Paste the copied value into <b>Secret</b> and tap <b>Add secret</b>.</li>
+<li>Clear your clipboard, including any keyboard history. Never share the secret in chat.</li></ol>
+<button id="copy" class="main">Copy secret value</button>
+<textarea id="fallback" readonly hidden aria-label="Private signing secret"></textarea>
+<output id="copied" aria-live="polite"></output>
+<a rel="noreferrer noopener" target="_blank" class="button" href="https://github.com/unalcubic-m/MusicWallpaper-v2/settings/secrets/actions">Open GitHub Actions secrets ↗</a>
+<h2>3 &nbsp; Check the certificate</h2>
+<p>This <b>public SHA-256 fingerprint</b> should match every APK you sign with this key. You can share this fingerprint for verification.</p>
+<code id="fingerprint"></code><button id="copyPublic">Copy public fingerprint</button>
+<output id="publicStatus"></output></section>
+</body></html>

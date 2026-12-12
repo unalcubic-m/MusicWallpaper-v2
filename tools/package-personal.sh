@@ -1,27 +1,15 @@
 #!/usr/bin/env bash
-# Create a separate one-use identity for each build. Never reuse a public debug key.
+# Align and inspect the unsigned input before sending it to the isolated signer.
 set -euo pipefail
 umask 077
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/37.0.0"
 input=app/build/outputs/apk/release/app-release-unsigned.apk
 out="${1:-dist}"
-name=MusicWallpaper-3.3-personal.apk
+name=aligned-unsigned.apk
 mkdir -p "$out"
-keydir=$(mktemp -d)
-trap 'rm -f "$keydir/key.p12" "$keydir/aligned.apk"; rmdir "$keydir"' EXIT
-"$tools/zipalign" -P 16 -f 4 "$input" "$keydir/aligned.apk"
-export KEY_PASSWORD
-KEY_PASSWORD=$(openssl rand -hex 32)
-keytool -genkeypair -noprompt -alias personal -keyalg RSA -keysize 3072 -validity 10000 \
-    -storetype PKCS12 -keystore "$keydir/key.p12" -storepass:env KEY_PASSWORD \
-    -dname "CN=MusicWallpaper Personal"
-"$tools/apksigner" sign --ks "$keydir/key.p12" --ks-key-alias personal \
-    --ks-pass env:KEY_PASSWORD --v4-signing-enabled false \
-    --out "$out/$name" "$keydir/aligned.apk"
-unset KEY_PASSWORD
+"$tools/zipalign" -P 16 -f 4 "$input" "$out/$name"
 cd "$out"
 "$tools/zipalign" -c -P 16 4 "$name"
-"$tools/apksigner" verify --verbose --print-certs "$name" | tee certificate.txt
 "$tools/aapt" dump permissions "$name" | tee permissions.txt
 "$tools/aapt" dump xmltree "$name" AndroidManifest.xml > manifest.txt
 # Release resource optimization can shorten the packaged XML filename.

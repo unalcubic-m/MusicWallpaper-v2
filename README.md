@@ -4,7 +4,7 @@ This Android 10+ live wallpaper is based on [MusicWallpaper v3.3](https://github
 
 ## Set up from a phone
 
-1. Open [Releases](https://github.com/unalcubic-m/MusicWallpaper-v2/releases) and choose the newest personal build. The first release appears after the next qualifying change to `master` passes its checks. Until then you can use the manual build below.
+1. Open [Releases](https://github.com/unalcubic-m/MusicWallpaper-v2/releases) and choose the newest personal build. A release appears after a qualifying change to `master` passes its checks.
 2. Expand **Assets** and tap the file ending in **.apk**. The other assets contain the SHA-256 checksum, signing certificate details and permissions. The source archives are for developers.
 3. Check the linked commit and build run. Anyone with permission to change `master` can affect what you install.
 4. Use a trusted on-device SHA-256 utility to hash the downloaded APK. Compare all 64 digits with the digest on the release page. Stop if they differ. A checksum from the same source detects corruption but cannot establish that the source is trustworthy.
@@ -13,20 +13,33 @@ This Android 10+ live wallpaper is based on [MusicWallpaper v3.3](https://github
 7. For music detection, use **System → Configure Permission**. Android grants broad notification access. Grant it only to the verified personal build if you accept that risk. Some Android versions restrict sideloaded apps. Check **Settings → Apps → MusicWallpaper Personal → App info** for device-specific options. Respect managed-device restrictions. Revoke access for any old copy you no longer use.
 8. Start a player that shares its cover with Android, check the live preview and tap **Set Live Wallpaper**. Use the system picker for home and lock screens where supported. Screens and wallpaper support vary by manufacturer.
 
+## Keep one signing key for updates
+
+Set this up once. A new identity cannot recover an old one-time signing key.
+
+1. In the private setup page, tap **Set up your signing key**. The source for this phone tool is in [tools/signing](tools/signing). It uses the browser’s Web Crypto API. Use a trusted copy over HTTPS. The setup page has no external scripts or network requests.
+2. Choose a unique backup password. Download the encrypted JSON and keep a second copy somewhere safe. Save the password separately. Use **Restore** with that file if you lose the GitHub secret or close the page before saving it. A new key produces a different identity.
+3. Tap **Copy secret value** and open [GitHub Actions secrets](https://github.com/unalcubic-m/MusicWallpaper-v2/settings/secrets/actions). Choose **New repository secret**. Enter `MW_SIGNING_KEY` under **Name**. Paste the value into **Secret** and tap **Add secret**. Only the repository owner or an administrator can manage these secrets. Clear your phone clipboard and keyboard history.
+4. Keep the public certificate SHA-256 fingerprint for comparison with each release. Keep the private value, backup and password out of Git, issues, logs and chat. GitHub cannot display a saved secret again.
+5. If you have an older one-time build installed, export settings, back up local media separately, uninstall that build once, and install the new APK. With the same signer, package ID and a compatible version code, opening a later APK offers an in-place update.
+
+Repository secrets are accessible to eligible workflows in the repository. Review changes to workflows and restrict who can push or merge, especially on a public fork. Losing the backup and secret means future builds need a new key. A stolen signing key can authorize malicious updates.
+
 ## Automatic releases and manual builds
 
 - [Release Android APK](https://github.com/unalcubic-m/MusicWallpaper-v2/actions/workflows/automatic-release.yml) runs on pushes and merges to this fork’s `master` that change production sources, resources, the release configuration, Gradle build inputs or the packaging script. A change limited to documentation, workflows or tests does not publish. GitHub can combine rapid pushes by replacing a pending run with the newest one while a release is running.
-- The shared build runs unit tests, release lint, strict dependency verification and APK signing and manifest checks with read-only repository access. A separate runner with write access checks the artifact and publishes four public files under **Assets**. It creates a `personal-<short commit>` tag targeting the exact source commit. Published releases remain downloadable beyond the temporary Actions artifact window. Re-running the same commit preserves the original release.
-- For a build without a GitHub Release, sign in and open [Build personal APK](https://github.com/unalcubic-m/MusicWallpaper-v2/actions/workflows/personal-apk.yml). Choose **Run workflow → master**. Use the browser’s desktop-site option if necessary. Download the **MusicWallpaper-personal** ZIP from **Artifacts** within seven days, extract it in Files and compare the extracted APK’s SHA-256 with the run summary. Signed-in users may also be able to access these temporary artifacts.
-- Each build is signed with a fresh key. Export your settings before uninstalling a previous personal build. Publishing on GitHub does not enable update checks or automatic installation on your phone.
+- The shared build runs unit tests, release lint, strict dependency verification and manifest checks. A separate runner signs the checked input with the saved identity and verifies the APK. A third runner publishes four public files under **Assets**. A missing or invalid key fails the workflow. It creates a `personal-<short commit>` tag targeting the exact source commit. Published releases remain downloadable beyond the temporary Actions artifact window. Re-running the same commit preserves the original release.
+- For a build without a GitHub Release, sign in and open [Build personal APK](https://github.com/unalcubic-m/MusicWallpaper-v2/actions/workflows/personal-apk.yml). Choose **Run workflow → master**. Use the browser’s desktop-site option if necessary. Download the **MusicWallpaper-personal** ZIP from **Artifacts** within seven days, extract it in Files and compare the extracted APK’s SHA-256 with the run summary. Skip the internal unsigned build artifact. Signed-in users may also be able to access these temporary artifacts.
+- The manual and automatic workflows share one signing identity and derive the version code from the source commit time. Publishing on GitHub does not enable update checks or automatic installation on your phone.
 
 ## Controls and privacy
 
-- **Appearance → Show original artwork** starts on. It fits the whole frame on black without the wallpaper effects. Turn it off to restore the presets, diffusion, zoom and other appearance controls. Android may apply its own lock-screen dimming.
+- **Appearance → Show original artwork** keeps the whole cover sharp. **Behind the cover** offers **Drift** (moving blur, the default), **Blur** (fixed blur) and **Black**. The background uses the current image locally. Turn original artwork off to restore the earlier effects and presets.
+- **Appearance → Still artwork resolution** caps the long edge at 1024, 1440 (default) or 2048 pixels. Online mode asks for the selected catalog size when available. Resolution changes can prompt a fresh lookup if online artwork was enabled. A low-resolution player image cannot provide missing detail. The choice has no effect on the video stream or the smaller settings preview.
 - **Behavior → Artwork Search Mode** starts at **Offline**. The app uses embedded media-session art or accessible Android MediaStore album art. A missing cover is possible. The live settings preview uses embedded art from a playing session and stays local.
 - **Auto** and **Online** ask for permission to send track searches to Apple. Auto displays the local cover first. Online prioritizes catalog art. Choosing Offline stops new app artwork requests. Clear previously cached files under **System → Clear Artwork Cache**. The Wi-Fi option only covers animations.
 - **System → Export** saves preferences and the ignored-package list to the chosen provider. Keep this file private. Import resets network consent to Offline and leaves the local allowlist alone. It does not restore photo or video files.
-- Each build has a new one-time signing key. Export settings before uninstalling a previous personal build. Uninstall removes private media and app data. The original app uses a separate package.
+- The original app uses a separate package. Uninstalling a personal build removes its private media and app data.
 
 ## Build
 
@@ -37,6 +50,6 @@ Use Temurin JDK 25, Android SDK platform `android-37.0` and Build Tools 37.0.0 w
 tools/package-personal.sh
 ```
 
-The script needs Bash, OpenSSL, Python 3 and GNU coreutils. It writes to `dist/`. Run `:app:connectedDebugAndroidTest` with a compatible test device for the instrumentation suite.
+The script uses Bash, Python 3 and GNU coreutils to prepare an aligned, unsigned APK and inspection files in `dist/`. GitHub’s isolated signing job creates the installable APK. Run `:app:connectedDebugAndroidTest` with a compatible test device for the instrumentation suite.
 
 The upstream app and rendering code are credited to Lucas Vinícius and the MusicWallpaper contributors. See the [upstream document at the audited commit](https://github.com/lviniciuss-maker/MusicWallpaper-v2/blob/725ae7c028bd73ee2ab7da48cfc49151dc3b2a19/README.md) for its history. [Sonora](https://github.com/leo-snczki/sonora/tree/8a65ababd6bf5ebe8bda416cdb2fa82292f6d2da) informed the local preview and player controls. No Sonora source or assets were imported.

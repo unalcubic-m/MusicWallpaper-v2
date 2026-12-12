@@ -2,10 +2,13 @@ name: Build personal APK
 on:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      MW_SIGNING_KEY:
+        required: true
     outputs:
       artifact_id:
         description: The verified APK bundle uploaded by this build
-        value: ${{ jobs.build.outputs.artifact_id }}
+        value: ${{ jobs.sign.outputs.artifact_id }}
 
 permissions:
   contents: read
@@ -16,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
-      artifact_id: ${{ steps.bundle.outputs.artifact-id }}
+      unsigned_id: ${{ steps.unsigned.outputs.artifact-id }}
     steps:
       - name: Check out selected commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,16 +41,101 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Run unit tests and lint, then assemble release
-        run: ./gradlew --no-daemon --no-configuration-cache --dependency-verification strict :app:test :app:lintRelease :app:assembleRelease
-
-      - name: Sign with a temporary key and verify the APK
         run: |
           set -euo pipefail
-          tools/package-personal.sh
+          # Seconds since 2020, identical for manual and automatic builds of this commit.
+          code=$(( $(git show -s --format=%ct HEAD) - 1577836800 ))
+          (( code > 26 && code <= 2100000000 ))
+          ./gradlew --no-daemon --no-configuration-cache --dependency-verification strict -PpersonalVersionCode="$code" :app:test :app:lintRelease :app:assembleRelease
+
+      - name: Align and inspect the unsigned APK
+        run: tools/package-personal.sh
+
+      - name: Transfer checked input to a fresh signing runner
+        id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: internal-unsigned-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            dist/aligned-unsigned.apk
+            dist/aligned-unsigned.apk.sha256
+            dist/permissions.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  sign:
+    needs: build
+    if: github.repository == 'unalcubic-m/MusicWallpaper-v2' && github.ref == 'refs/heads/master'
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      artifact_id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - name: Install Android signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"'
+
+      - name: Require an artifact from the build job
+        env:
+          INPUT_ID: ${{ needs.build.outputs.unsigned_id }}
+        run: '[[ "$INPUT_ID" =~ ^[0-9]+$ ]]'
+
+      - name: Download only this run’s unsigned APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.unsigned_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: input
+
+      - name: Check signing input
+        working-directory: input
+        run: |
+          set -euo pipefail
+          for file in aligned-unsigned.apk aligned-unsigned.apk.sha256 permissions.txt; do
+            [[ -s "$file" && -f "$file" && ! -L "$file" ]]
+          done
+          sha256sum aligned-unsigned.apk | cmp - aligned-unsigned.apk.sha256
+          mkdir -m 700 ../dist
+
+      # No checkout, Gradle, caches or project scripts on this runner.
+      - name: Sign with the saved identity
+        env:
+          MW_SIGNING_KEY: ${{ secrets.MW_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ ! "$MW_SIGNING_KEY" =~ ^[A-Za-z0-9+/]+=*[.][A-Za-z0-9+/]+=*$ ]]; then
+            echo "::error::Set MW_SIGNING_KEY in Actions secrets using the phone setup page."
+            exit 1
+          fi
+          identity=$MW_SIGNING_KEY
+          unset MW_SIGNING_KEY
+          keys=$(mktemp -d)
+          trap 'rm -f "$keys/private.pk8" "$keys/cert.der"; rmdir "$keys"' EXIT
+          printf '%s' "${identity%%.*}" | base64 -d > "$keys/private.pk8"
+          printf '%s' "${identity#*.}" | base64 -d > "$keys/cert.der"
+          unset identity
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --key "$keys/private.pk8" --cert "$keys/cert.der" --v4-signing-enabled false \
+            --out dist/MusicWallpaper-3.3.1-personal.apk input/aligned-unsigned.apk
+
+      - name: Verify signature, alignment and packaged permissions
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apk=MusicWallpaper-3.3.1-personal.apk
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee certificate.txt
+          "$tools/aapt" dump permissions "$apk" | tee permissions.txt
+          cmp permissions.txt ../input/permissions.txt
+          sha256sum "$apk" > "$apk.sha256"
+          sha256sum --check "$apk.sha256"
           echo "Source commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "One-time signer. A different signer requires uninstalling the previous personal build." >> "$GITHUB_STEP_SUMMARY"
-          cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
-          grep 'certificate SHA-256 digest' dist/certificate.txt >> "$GITHUB_STEP_SUMMARY"
+          cat "$apk.sha256" >> "$GITHUB_STEP_SUMMARY"
+          grep 'certificate SHA-256 digest' certificate.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload phone download
         id: bundle

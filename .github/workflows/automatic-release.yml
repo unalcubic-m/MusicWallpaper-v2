@@ -28,6 +28,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/personal-apk.yml
+    secrets:
+      MW_SIGNING_KEY: ${{ secrets.MW_SIGNING_KEY }}
 
   publish:
     needs: build
@@ -77,7 +79,7 @@ jobs:
             echo
             echo "    $signer"
             echo
-            echo "Each build has a new signing key. Export settings before uninstalling an older personal build. Uninstalling removes app data."
+            echo "Updates signed with the same key keep your settings. Export settings before removing an older one-time-key build. Uninstalling removes app data."
             echo
             echo "[Source]($repo/commit/$GITHUB_SHA) · [Build checks]($repo/actions/runs/$GITHUB_RUN_ID) · [Setup]($repo/blob/$GITHUB_SHA/README.md)"
           } > "$RUNNER_TEMP/notes.md"
@@ -90,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="personal-${GITHUB_SHA:0:12}"
-          # Never replace a published build with a different one-time signer.
+          # Never replace a published build on a rerun.
           existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
             --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
           if [[ -n "$existing" ]]; then

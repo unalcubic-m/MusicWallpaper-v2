@@ -113,7 +113,12 @@ class BlurVideoWallpaperService : WallpaperService() {
 
     private val m3u8Cache = ConcurrentHashMap<String, M3u8Variants>()
     private val m3u8Timestamps = ConcurrentHashMap<String, Long>()
-    private val staticCoverCache = ConcurrentHashMap<String, Bitmap>()
+    // Limit by bytes so a shelf of 2048 px covers cannot exhaust the app heap.
+    private val staticCoverCache = object : android.util.LruCache<String, Bitmap>(
+        minOf(32 * 1024 * 1024L, Runtime.getRuntime().maxMemory() / 6).toInt()
+    ) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
     private val diskCacheLock = Any()
 
     // Limite dinâmico em cacheDir/artwork_cache/ (200 MB padrão | 1 GB | 5 GB)
@@ -121,7 +126,6 @@ class BlurVideoWallpaperService : WallpaperService() {
     @Volatile private var maxDiskM3u8Entries = 200
     @Volatile private var maxDiskCoverBytes = 25L * 1024L * 1024L
     @Volatile private var maxDiskVideoBytes = 175L * 1024L * 1024L
-    private val maxRamStaticCovers = 20
 
     private fun sanitizeCacheLimitMb(rawMb: Int): Int {
         return when (rawMb) {
@@ -300,11 +304,7 @@ class BlurVideoWallpaperService : WallpaperService() {
     }
 
     private fun putStaticCoverInRam(trackKey: String, bitmap: Bitmap) {
-        if (staticCoverCache.size >= maxRamStaticCovers && !staticCoverCache.containsKey(trackKey)) {
-            val firstKey = staticCoverCache.keys().nextElement()
-            if (firstKey != null) staticCoverCache.remove(firstKey)
-        }
-        staticCoverCache[trackKey] = bitmap
+        staticCoverCache.put(trackKey, bitmap)
     }
 
     private fun isCompleteImageBytes(bytes: ByteArray): Boolean {
@@ -463,7 +463,7 @@ class BlurVideoWallpaperService : WallpaperService() {
     private fun clearAllArtworkCaches(onComplete: (() -> Unit)? = null) {
         m3u8Cache.clear()
         m3u8Timestamps.clear()
-        staticCoverCache.clear()
+        staticCoverCache.evictAll()
         thread {
             synchronized(diskCacheLock) {
                 try {
@@ -648,6 +648,8 @@ class BlurVideoWallpaperService : WallpaperService() {
         private var staticZoomMaxDelta = 0.06f
         private var playerPolicy = PlayerPolicy(false, emptySet())
         private var directArt = true
+        private var coverBackground = CoverSettings.DRIFT
+        @Volatile private var coverLimit = CoverSettings.DEFAULT_LIMIT
         @Volatile private var currentPlayer = ""
         private val requestGeneration = ThreadLocal<Int>()
         private val listenerComponent by lazy {
@@ -821,16 +823,17 @@ class BlurVideoWallpaperService : WallpaperService() {
                 } else {
                     val dtSec = ((now - lastFluidTickMs) / 1000f).coerceIn(0f, 0.1f)
                     lastFluidTickMs = now
-                    fluidPhaseSec = (fluidPhaseSec + dtSec * getHomeFluidSpeedMultiplier()) % fluidPhaseWrapRad
+                    fluidPhaseSec = (fluidPhaseSec + dtSec * (if (directArt) 1f else getHomeFluidSpeedMultiplier())) % fluidPhaseWrapRad
                 }
 
-                if (trackFadeAnimator?.isRunning != true &&
-                    homeFadeAnimator?.isRunning != true &&
+                // Video already supplies its own frames. Only tick its background clock.
+                if (!(directArt && displayMode == 2 && exoPlayer?.isPlaying == true) &&
+                    trackFadeAnimator?.isRunning != true && homeFadeAnimator?.isRunning != true &&
                     offsetSlideAnimator?.isRunning != true
                 ) {
                     drawFrame(updateTex = false)
                 }
-                mainHandler.postDelayed(this, 36L)
+                mainHandler.postDelayed(this, if (directArt) 50L else 36L)
             }
         }
 
@@ -926,6 +929,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 if (isEngineVisible) {
                     checkCurrentMusic()
                     syncLockAndHomeState()
+                    if (directArt) updateHomeFluidLoopState()
                     mainHandler.postDelayed(this, 1000L)
                 }
             }
@@ -1346,7 +1350,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     artist = parts[0].trim()
                     album = parts[1].trim()
                 }
-                if (artist.isEmpty() && title.isEmpty()) "" else hashTrackKey("${playingController.packageName}|$artist|$album|$title")
+                if (artist.isEmpty() && title.isEmpty()) "" else hashTrackKey("$coverLimit|${playingController.packageName}|$artist|$album|$title")
             } catch (_: Throwable) {
                 ""
             }
@@ -1594,6 +1598,13 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun shouldRunHomeFluid(): Boolean {
+            if (directArt) {
+                return coverBackground == CoverSettings.DRIFT && isEngineVisible &&
+                    powerManager?.isInteractive != false && !isBatterySaverActive() &&
+                    android.animation.ValueAnimator.areAnimatorsEnabled() && !isMusicPlaybackPaused &&
+                    (isPreview || !lockscreenOnlyMode || homeTransitionAlpha < 0.999f) &&
+                    ((displayMode == 1 && hasStaticTexture) || (displayMode == 2 && hasVideoFrame))
+            }
             return isEngineVisible &&
                     homeUseAlbumBlur &&
                     userHomeBlurFluidEnabled &&
@@ -2183,8 +2194,20 @@ class BlurVideoWallpaperService : WallpaperService() {
         private fun loadUserPreferences() {
             val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
             val wasDirect = directArt
+            val oldBackground = coverBackground
+            coverBackground = CoverSettings.background(prefs)
+            val newLimit = CoverSettings.limit(prefs)
+            if (newLimit != coverLimit) {
+                coverLimit = newLimit
+                searchGeneration++
+                cancelDelayedVerifications()
+                clearPendingDeferredPlayback()
+                isSearchInProgress = false
+                currentTrackKey = ""
+                stalePreviousTrackSignature = 0
+            }
             directArt = prefs.getBoolean(KEY_DIRECT_ART, true)
-            if (wasDirect != directArt) {
+            if (wasDirect != directArt || oldBackground != coverBackground) {
                 hasValidBlurTexture = false
                 hasValidHomeBlurTexture = false
                 hasValidFarBlurTexture = false
@@ -2611,7 +2634,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 val safeFallbackBitmap = makeGlSafeBitmap(rawBitmap)
                 val currentBmpSignature = computeBitmapSignature(safeFallbackBitmap)
 
-                val newKey = hashTrackKey("$currentPlayer|$artist|$album|$title")
+                val newKey = hashTrackKey("$coverLimit|$currentPlayer|$artist|$album|$title")
                 if (newKey != currentTrackKey) {
                     val previousTrackKey = currentTrackKey
                     currentTrackKey = newKey
@@ -2874,7 +2897,7 @@ class BlurVideoWallpaperService : WallpaperService() {
             }
         }
 
-        private fun makeGlSafeBitmap(src: Bitmap?, maxAllowedDim: Int = 1400): Bitmap? {
+        private fun makeGlSafeBitmap(src: Bitmap?, maxAllowedDim: Int = coverLimit): Bitmap? {
             if (src == null || src.isRecycled || src.width <= 0 || src.height <= 0) return null
             return try {
                 val maxDim = max(src.width, src.height)
@@ -2882,19 +2905,15 @@ class BlurVideoWallpaperService : WallpaperService() {
                 val targetW = (src.width * scale).toInt().coerceAtLeast(1)
                 val targetH = (src.height * scale).toInt().coerceAtLeast(1)
 
-                val safeCopy = src.copy(Bitmap.Config.ARGB_8888, false)
-                if (safeCopy != null) {
-                    if (scale < 1f) {
-                        Bitmap.createScaledBitmap(safeCopy, targetW, targetH, true)
-                    } else {
-                        safeCopy
-                    }
-                } else {
-                    val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(out)
-                    canvas.drawBitmap(src, null, android.graphics.Rect(0, 0, targetW, targetH), null)
-                    out
-                }
+                // Most players provide an immutable software bitmap. Reuse it during polling.
+                if (scale == 1f && src.config == Bitmap.Config.ARGB_8888 && !src.isMutable) return src
+                val input = if (src.config == Bitmap.Config.HARDWARE) {
+                    src.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+                } else src
+                val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                Canvas(out).drawBitmap(input, null, android.graphics.Rect(0, 0, targetW, targetH),
+                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                out
             } catch (_: Throwable) {
                 null
             }
@@ -3883,7 +3902,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     val rawCollectionUrl = item.optString("collectionViewUrl", "")
                     val cleanCollectionUrl = rawCollectionUrl.substringBefore("?")
                     val art100 = item.optString("artworkUrl100", "")
-                    val highResArt = if (art100.isNotEmpty()) art100.replace("100x100bb", "1000x1000bb") else ""
+                    val highResArt = CoverSettings.catalogSize(art100, coverLimit)
 
                     if (foundAlbum.isNotEmpty() || cleanCollectionUrl.isNotEmpty() || highResArt.isNotEmpty()) {
                         val candidate = ItunesCandidate(
@@ -4323,6 +4342,12 @@ class BlurVideoWallpaperService : WallpaperService() {
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, staticTextureId)
                 GLES20.glUniform1i(GLES20.glGetUniformLocation(directProgram, "sStaticTexture"), 1)
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texPass2Id)
+                GLES20.glUniform1i(GLES20.glGetUniformLocation(directProgram, "sBackdrop"), 2)
+                GLES20.glUniform1i(GLES20.glGetUniformLocation(directProgram, "uBackdrop"),
+                    if (hasValidBlurTexture) coverBackground else CoverSettings.BLACK)
+                GLES20.glUniform1f(GLES20.glGetUniformLocation(directProgram, "uDrift"), fluidPhaseSec)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 return
             }
@@ -4439,14 +4464,20 @@ class BlurVideoWallpaperService : WallpaperService() {
             val hasMusicVideoFrame = (displayMode == 2 && activeVideoRole == VIDEO_ROLE_MUSIC && hasVideoFrame)
             val hasMediaForBlur = !directArt && (hasMusicVideoFrame || (displayMode == 1 && hasStaticTexture))
 
-            val needsBlurForCurrentFrame = !directArt && when {
+            val needsBlurForCurrentFrame = if (directArt) {
+                coverBackground != CoverSettings.BLACK && when {
+                    hasMusicVideoFrame -> updateTex || forceBlurPass || !hasValidBlurTexture
+                    displayMode == 1 && hasStaticTexture -> forceBlurPass || !hasValidBlurTexture
+                    else -> false
+                }
+            } else when {
                 hasMusicVideoFrame -> (effectiveHomeAlpha < 1f || forceBlurPass || (homeUseAlbumBlur && !hasValidBlurTexture))
                 displayMode == 1 && hasStaticTexture -> (!hasValidBlurTexture || forceBlurPass)
                 else -> false
             }
 
             if (needsBlurForCurrentFrame) {
-                val rawMainBlurScale = if (homeUseAlbumBlur || lockscreenOnlyMode) userBlurScale else activeBlurScale
+                val rawMainBlurScale = if (directArt) 1f else if (homeUseAlbumBlur || lockscreenOnlyMode) userBlurScale else activeBlurScale
                 val blurScale = getEffectiveBlurScale(rawMainBlurScale)
                 GLES20.glViewport(0, 0, fboWidth, fboHeight)
 
@@ -5642,12 +5673,26 @@ class BlurVideoWallpaperService : WallpaperService() {
             uniform vec2 uVideoSize;
             uniform mat4 uSTMatrix;
             uniform int uMode;
+            uniform sampler2D sBackdrop;
+            uniform int uBackdrop;
+            uniform float uDrift;
 
             void main() {
                 vec2 scale = uResolution / max(uVideoSize, vec2(1.0));
                 vec2 uv = (vec2(vTexCoord.x, 1.0 - vTexCoord.y) - 0.5) * scale / min(scale.x, scale.y) + 0.5;
                 if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
-                    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+                    if (uBackdrop == 0) {
+                        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+                    } else {
+                        // Center crop the blurred cover independently of the sharp foreground.
+                        vec2 p = (vec2(vTexCoord.x, 1.0 - vTexCoord.y) - 0.5) * scale / max(scale.x, scale.y);
+                        if (uBackdrop == 2) {
+                            vec2 phase = uDrift * vec2(0.23, 0.17);
+                            p = p * (0.80 + 0.025 * sin(phase.x)) +
+                                0.078 * vec2(sin(phase.x + p.y * 2.0), cos(phase.y + p.x * 2.0));
+                        }
+                        gl_FragColor = vec4(texture2D(sBackdrop, p + 0.5).rgb * 0.72, 1.0);
+                    }
                 } else if (uMode == 2) {
                     vec2 transformed = (uSTMatrix * vec4(uv.x, 1.0 - uv.y, 0.0, 1.0)).xy;
                     gl_FragColor = vec4(texture2D(sOesTexture, transformed).rgb, 1.0);

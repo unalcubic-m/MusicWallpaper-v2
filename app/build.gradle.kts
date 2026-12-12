@@ -14,8 +14,8 @@ android {
         applicationId = "com.lucasvinicius.musicwallpaper2.personal"
         minSdk = 29
         targetSdk = 37
-        versionCode = 26
-        versionName = "3.3-personal"
+        versionCode = providers.gradleProperty("personalVersionCode").orNull?.toInt() ?: 27
+        versionName = "3.3.1-personal"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

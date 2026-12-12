@@ -227,7 +227,14 @@
     <string name="faq_q8">8. Why doesn\'t \"Dynamic System Colors (Material You)\" show up on my phone?</string>
     <string name="faq_a8">This feature is exclusively enabled on Google Pixel 7 or newer devices, as it relies on Pixel\'s native Material You lockscreen color engine (with a strict 60-second cooldown to protect CPU performance).</string>
     <string name="direct_art_title">Show original artwork</string>
-    <string name="direct_art_desc">Show the whole cover on black, without effects. Turn off to use visual presets and diffusion.</string>
+    <string name="direct_art_desc">Keep the whole cover sharp. Turn off to use presets and effects.</string>
+    <string name="cover_background">Behind the cover</string>
+    <string name="cover_black">Black</string>
+    <string name="cover_blur">Blur</string>
+    <string name="cover_drift">Drift</string>
+    <string name="cover_backdrop_help">Drift gently moves a blurred copy of the cover while music plays.</string>
+    <string name="cover_resolution">Still artwork resolution</string>
+    <string name="cover_resolution_help">Maximum long edge. Offline quality depends on your player. Higher online sizes may use more data.</string>
     <string name="artwork_consent">Send artist, album and track searches to Apple for non-excluded media sessions? This can include video and podcast titles. Apple and its media servers can see your IP address. Artwork is cached on this device. Choose Offline to stop requests.</string>
     <string name="artwork_allow">Allow online artwork</string>
     <string name="player_allow_title">Only selected players</string>

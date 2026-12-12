@@ -227,7 +227,14 @@
     <string name="faq_q8">8. ¿Por qué no aparece \"Colores Dinámicos del Sistema (Material You)\" en mi teléfono?</string>
     <string name="faq_a8">Esta función está habilitada exclusivamente en dispositivos Google Pixel 7 o superiores, ya que depende del motor nativo Material You de Pixel en la pantalla de bloqueo (con un intervalo de 60 segundos para proteger la CPU).</string>
     <string name="direct_art_title">Mostrar portada original</string>
-    <string name="direct_art_desc">Muestra la portada completa sobre negro, sin efectos. Desactiva para usar preajustes y difusión.</string>
+    <string name="direct_art_desc">Mantén toda la portada nítida. Desactiva para usar efectos y preajustes.</string>
+    <string name="cover_background">Fondo de la portada</string>
+    <string name="cover_black">Negro</string>
+    <string name="cover_blur">Difuso</string>
+    <string name="cover_drift">Fluido</string>
+    <string name="cover_backdrop_help">Fluido mueve suavemente una copia difuminada de la portada mientras suena la música.</string>
+    <string name="cover_resolution">Resolución de la portada fija</string>
+    <string name="cover_resolution_help">Límite del lado más largo. Sin conexión depende del reproductor. En línea, una mayor resolución puede consumir más datos.</string>
     <string name="artwork_consent">¿Enviar búsquedas de artista, álbum y título a Apple para las sesiones no excluidas? Puede incluir vídeos y podcasts. Apple y sus servidores multimedia reciben tu dirección IP. Las portadas se almacenan en el dispositivo. Selecciona Offline para detener las solicitudes.</string>
     <string name="artwork_allow">Permitir portadas online</string>
     <string name="player_allow_title">Solo reproductores seleccionados</string>

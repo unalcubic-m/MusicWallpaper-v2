@@ -227,7 +227,14 @@
     <string name="faq_q8">8. Por que a opção \"Cores Dinâmicas da Capa (Material You)\" não aparece no meu aparelho?</string>
     <string name="faq_a8">Esse recurso é exclusivo para aparelhos Google Pixel 7 ou superior, pois depende do motor nativo Material You na Tela de Bloqueio (com intervalo mínimo de 60 segundos entre trocas para proteger a CPU).</string>
     <string name="direct_art_title">Exibir a capa original</string>
-    <string name="direct_art_desc">Mostra a capa inteira sobre preto, sem efeitos. Desative para usar predefinições e difusão.</string>
+    <string name="direct_art_desc">Mantém a capa inteira nítida. Desative para usar efeitos e predefinições.</string>
+    <string name="cover_background">Fundo da capa</string>
+    <string name="cover_black">Preto</string>
+    <string name="cover_blur">Desfoque</string>
+    <string name="cover_drift">Fluido</string>
+    <string name="cover_backdrop_help">Fluido move suavemente uma cópia desfocada da capa enquanto a música toca.</string>
+    <string name="cover_resolution">Resolução da capa estática</string>
+    <string name="cover_resolution_help">Limite do lado maior. Offline, a qualidade depende do reprodutor. Online, resoluções maiores podem usar mais dados.</string>
     <string name="artwork_consent">Enviar buscas de artista, álbum e título para a Apple em sessões de mídia não excluídas? Isso pode incluir vídeos e podcasts. A Apple e seus servidores de mídia recebem seu endereço IP. As capas ficam em cache no aparelho. Selecione Offline para parar as buscas.</string>
     <string name="artwork_allow">Permitir capas online</string>
     <string name="player_allow_title">Apenas players selecionados</string>
