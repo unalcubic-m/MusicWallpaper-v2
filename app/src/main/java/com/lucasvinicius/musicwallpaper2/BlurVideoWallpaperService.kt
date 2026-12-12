@@ -716,7 +716,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
         private val gyroSensorListener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (!isEngineVisible || !userGyroParallaxEnabled) return
+                if (!allowsMotion() || !isEngineVisible || !userGyroParallaxEnabled) return
                 val ts = event.timestamp
                 if (lastGyroTimestampNs == 0L) {
                     lastGyroTimestampNs = ts
@@ -767,6 +767,8 @@ class BlurVideoWallpaperService : WallpaperService() {
         private val slowNetworkCooldownMs = 30_000L
 
         private var wifiOnlyAnimatedMode: Boolean = false
+        private var reduceMotion = false
+        private fun allowsMotion() = EditorPolicy.motion(ValueAnimator.areAnimatorsEnabled(), reduceMotion)
         private var pauseOnBatterySaver: Boolean = true
         private var lockscreenOnlyMode: Boolean = false
         private var keepLastCoverOnPause: Boolean = false
@@ -1041,6 +1043,16 @@ class BlurVideoWallpaperService : WallpaperService() {
             }
         }
 
+        private val motionObserver = object : android.database.ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                if (!isEngineVisible) return
+                updateStaticZoomLoopState()
+                updateGyroRegistration()
+                updateHomeFluidLoopState()
+                drawFrame(updateTex = false)
+            }
+        }
+
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
             mainHandler.post {
@@ -1054,6 +1066,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                     initOpenGL(holder.surface)
                     initPlayer()
                     registerUpdatesReceiver()
+                    contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE), false, motionObserver)
                     loadHomeWallpaperToOpenGL()
                     showDefaultWallpaper()
                     syncLockAndHomeState(immediate = true)
@@ -1176,6 +1190,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 mainHandler.removeCallbacks(pauseCoverFreezeRunnable)
                 isWaitingForPauseDelay = false
                 isMusicPlaybackPaused = false
+                contentResolver.unregisterContentObserver(motionObserver)
                 unregisterUpdatesReceiver()
                 stopListeningToMusic()
                 currentPlayer = ""
@@ -1194,7 +1209,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun shouldRunGyroParallax(): Boolean {
-            if (!isEngineVisible || !userGyroParallaxEnabled || gyroSensor == null) return false
+            if (!allowsMotion() || !isEngineVisible || !userGyroParallaxEnabled || gyroSensor == null) return false
             if (isBatterySaverActive()) return false
             if (displayMode != 1 && displayMode != 2) return false
             val onStaticHomePhoto = homeTransitionAlpha >= 0.999f && !homeUseAlbumBlur
@@ -1554,7 +1569,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun shouldRunStaticZoom(): Boolean {
-            return staticCoverZoomEnabled &&
+            return allowsMotion() && staticCoverZoomEnabled &&
                     displayMode == 1 &&
                     hasStaticTexture &&
                     isEngineVisible &&
@@ -1578,7 +1593,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 }
             } else {
                 stopStaticZoomLoop()
-                if (!staticCoverZoomEnabled || displayMode != 1) {
+                if (!allowsMotion() || !staticCoverZoomEnabled || displayMode != 1) {
                     currentStaticZoom = 1.0f
                 }
             }
@@ -1596,10 +1611,11 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun shouldRunHomeFluid(): Boolean {
+            if (!allowsMotion()) return false
             if (directArt) {
                 return coverBackground == CoverSettings.DRIFT && isEngineVisible &&
                     powerManager?.isInteractive != false && !isBatterySaverActive() &&
-                    android.animation.ValueAnimator.areAnimatorsEnabled() && !isMusicPlaybackPaused &&
+                    !isMusicPlaybackPaused &&
                     (isPreview || !lockscreenOnlyMode || homeTransitionAlpha < 0.999f) &&
                     ((displayMode == 1 && hasStaticTexture) || (displayMode == 2 && hasVideoFrame))
             }
@@ -1921,7 +1937,7 @@ class BlurVideoWallpaperService : WallpaperService() {
             val targetExpansion = if (useHomeParamsNow) userHomeCoverExpansion else userCoverExpansion
             val targetBlur = if (useHomeParamsNow) userHomeBlurScale else userBlurScale
 
-            if (immediate || !isEngineVisible || !useHomeParamsNow) {
+            if (immediate || !allowsMotion() || !isEngineVisible || !useHomeParamsNow) {
                 offsetSlideAnimator?.cancel()
                 val blurChanged = abs(activeBlurScale - targetBlur) > 0.0005f
                 val changed = abs(activeTopOffset - targetOffset) > 0.0005f ||
@@ -1999,7 +2015,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                 val homeVideoFile = if (onHomeNow) resolveActiveHomeVideo() else null
 
-                if (immediate) {
+                if (immediate || lockscreenOnlyMode || !allowsMotion()) {
                     homeFadeAnimator?.cancel()
                     wasOnHomeScreen = onHomeNow
                     homeTransitionAlpha = targetAlpha
@@ -2191,6 +2207,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
         private fun loadUserPreferences() {
             val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
+            reduceMotion = prefs.getBoolean(EditorPolicy.REDUCE_MOTION, false)
             val wasDirect = directArt
             val oldBackground = coverBackground
             coverBackground = CoverSettings.background(prefs)
@@ -2334,7 +2351,8 @@ class BlurVideoWallpaperService : WallpaperService() {
             lockscreenOnlyMode = prefs.getBoolean("lockscreen_only_mode", false)
             keepLastCoverOnPause = prefs.getBoolean("keep_last_cover_on_pause", false)
             pauseCoverOnMusicPause = prefs.getBoolean(KEY_PAUSE_COVER_ON_MUSIC_PAUSE, false)
-            homeUseAlbumBlur = !directArt && prefs.getBoolean("home_use_album_blur", false)
+            homeUseAlbumBlur = HomeMode.resolve(directArt, lockscreenOnlyMode,
+                prefs.getBoolean("home_use_album_blur", false)) == HomeMode.DIFFUSION
             pixelDynamicColorsEnabled = prefs.getBoolean("pixel_dynamic_colors", false)
             refreshLocalWallpaperCache(prefs)
         }
@@ -3291,7 +3309,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun startTrackCrossfade() {
-            if (!hasPrevFrameSnapshot || !isEngineVisible) {
+            if (!allowsMotion() || !hasPrevFrameSnapshot || !isEngineVisible) {
                 trackTransitionAlpha = 1f
                 hasPrevFrameSnapshot = false
                 drawFrame(updateTex = false)
@@ -4373,6 +4391,9 @@ class BlurVideoWallpaperService : WallpaperService() {
                     hasHomeVideoFrame &&
                     !canUseAlbumBlurOnHome &&
                     effectiveHomeAlpha >= 0.999f
+            // Both framebuffers were cleared to neutral before this pass. A missing
+            // custom Home must never fall back to the current lock-screen cover.
+            if (EditorPolicy.neutralHome(lockscreenOnlyMode, effectiveHomeAlpha, hasHomeTexture, useHomeVideoOnHome)) return
             val effectiveMode = if (displayMode == 3 && (activeVideoRole != VIDEO_ROLE_STANDBY || !hasVideoFrame) && hasStaticTexture) 0 else displayMode
             val activeMediaW = if (useHomeVideoOnHome || effectiveMode == 2 || effectiveMode == 3) currentVideoWidth.toFloat() else currentStaticWidth.toFloat()
             val activeMediaH = if (useHomeVideoOnHome || effectiveMode == 2 || effectiveMode == 3) currentVideoHeight.toFloat() else currentStaticHeight.toFloat()
@@ -4731,7 +4752,8 @@ class BlurVideoWallpaperService : WallpaperService() {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
             stepParallaxForFrame()
-            val effectiveFadeAlpha = if (hasPrevFrameSnapshot) trackTransitionAlpha else 1f
+            val customHome = lockscreenOnlyMode && effectiveHomeAlpha >= .999f
+            val effectiveFadeAlpha = if (hasPrevFrameSnapshot && !customHome) trackTransitionAlpha else 1f
             renderCompositePass(
                 effectiveHomeAlpha = effectiveHomeAlpha,
                 canUseAlbumBlurOnHome = canUseAlbumBlurOnHome,

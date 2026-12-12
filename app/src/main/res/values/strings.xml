@@ -3,19 +3,13 @@
     <string name="app_subtitle">Live Lockscreen Animated Artwork</string>
 
     <string name="preview_section_label">LIVE PREVIEW</string>
-    <string name="preview_tab_lockscreen">Lockscreen</string>
-    <string name="preview_tab_home">Home Screen</string>
+    <string name="preview_tab_lockscreen">Lock screen</string>
+    <string name="preview_tab_home">Home screen</string>
     <string name="preview_home_blur_badge">Diffused Blur</string>
     <string name="preview_home_photo_badge">Custom Photo</string>
 
-    <string name="service_status_active">Service Active</string>
-    <string name="service_status_inactive">Wallpaper Inactive</string>
-    <string name="service_status_perm_needed">Permission Needed</string>
-    <string name="btn_configure_wallpaper">Set Live Wallpaper</string>
-
-    <string name="tab_appearance">Appearance</string>
-    <string name="tab_behavior">Behavior</string>
-    <string name="tab_system">System</string>
+    <string name="service_status_active">Change wallpaper</string>
+    <string name="btn_configure_wallpaper">Set wallpaper</string>
 
     <string name="section_shadows_title">Shadows &amp; Gradients</string>
     <string name="section_presets_title">Quick Visual Presets</string>
@@ -60,12 +54,11 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
 
-    <string name="card_perm_title">Music Detection</string>
-    <string name="card_perm_desc">Android grants broad notification access. This build uses it only to detect media sessions and read their artwork and track information. Use Ignored Apps to exclude players.</string>
-    <string name="perm_status_ok">● Permission Granted</string>
-    <string name="perm_status_missing">● Permission Required</string>
-    <string name="btn_grant_perm">Configure Permission</string>
-    <string name="btn_restricted_help">⚠️ Blocked on Android 13+? How to unlock</string>
+    <string name="card_perm_desc">Android grants broad notification access. MusicWallpaper uses it for media sessions, track information and covers. Artwork search starts offline.</string>
+    <string name="perm_status_ok">Permission Granted</string>
+    <string name="perm_status_missing">Permission Required</string>
+    <string name="btn_grant_perm">Notification access</string>
+    <string name="btn_restricted_help">Blocked on Android 13+? How to unlock</string>
     <string name="restricted_help_title">Unlock Restricted Setting (Android 13+)</string>
     <string name="restricted_help_msg">Notification access is sensitive. Verify this APK before granting it. On some phones, App info offers Allow restricted settings in its menu. Respect device restrictions.</string>
     <string name="btn_open_app_info">Open App Info</string>
@@ -83,7 +76,7 @@
     <string name="search_mode_desc_offline">Default. Uses artwork shared locally by your player. No online searches.</string>
 
     <string name="chk_wifi_only_title">Animated covers on Wi-Fi only</string>
-    <string name="chk_wifi_only_desc">Saves mobile data by using static album covers on 4G/5G and playing animated .m3u8 videos only on Wi-Fi.</string>
+    <string name="chk_wifi_only_desc">Only animated covers require Wi-Fi. Online artwork searches and still images can use mobile data.</string>
 
     <string name="chk_battery_saver_title">Pause animations in Battery Saver</string>
     <string name="chk_battery_saver_desc">Automatically freezes animated covers as a sharp static frame while Android Battery Saver is active.</string>
@@ -96,20 +89,20 @@
     <string name="cache_limit_200mb">200 MB</string>
     <string name="cache_limit_1gb">1 GB</string>
     <string name="cache_limit_5gb">5 GB</string>
-    <string name="btn_clear_cache">🗑️ Clear Artwork Cache (%1$s)</string>
+    <string name="btn_clear_cache">Clear Artwork Cache (%1$s)</string>
     <string name="toast_cache_cleared">Artwork cache cleared!</string>
 
-    <string name="btn_reload_current_track">🔄 Reload artwork for this track</string>
-    <string name="toast_reload_current_track_started">Current track cache cleared. Fetching artwork…</string>
+    <string name="btn_reload_current_track">Reload artwork for this track</string>
+    <string name="toast_reload_current_track_started">Artwork refresh requested.</string>
 
     <string name="card_photo_title">Standby &amp; Home Wallpapers</string>
     <string name="card_photo_desc">Your standby photo or video (up to 50 MB) is displayed automatically after music is paused.</string>
     <string name="btn_pick_photo">Choose Lockscreen Standby Photo</string>
-    <string name="btn_pick_standby_photo">🖼️ Choose Photo</string>
-    <string name="btn_pick_standby_video">🎬 Choose Video</string>
-    <string name="status_photo_ok">✅ Custom standby photo active</string>
-    <string name="status_video_ok">🎬 Custom standby video active (%1$s)</string>
-    <string name="status_photo_none">ℹ️ No custom standby photo or video selected yet</string>
+    <string name="btn_pick_standby_photo">Choose Photo</string>
+    <string name="btn_pick_standby_video">Choose Video</string>
+    <string name="status_photo_ok">Custom standby photo active</string>
+    <string name="status_video_ok">Custom standby video active (%1$s)</string>
+    <string name="status_photo_none">No custom standby photo or video selected yet</string>
     <string name="chooser_title">Select a wallpaper photo</string>
     <string name="chooser_video_title">Select a wallpaper video (max 50 MB)</string>
     <string name="toast_photo_saved">Wallpaper photo saved successfully!</string>
@@ -124,11 +117,7 @@
     <string name="chk_pause_cover_on_pause_title">Pause animated cover when music pauses</string>
     <string name="chk_pause_cover_on_pause_desc">Freezes the animated cover video (.m3u8) on the current frame while music is paused, resuming automatically on play.</string>
 
-    <string name="chk_lockscreen_only_title">Show music artwork on Lockscreen only</string>
-    <string name="chk_lockscreen_only_desc">Use only if your device doesn\'t allow applying MusicWallpaper to the Lockscreen alone. Pick a photo below and apply to \"Home and lock screens\".</string>
     <string name="home_photo_section_title">Home Screen Appearance</string>
-    <string name="chk_home_blur_title">Use diffused album blur on Home Screen</string>
-    <string name="chk_home_blur_desc">Fills your Home Screen with a soft, darkened Gaussian blur of the current album cover for clean icon readability.</string>
     <string name="home_blur_style_title">Diffusion style</string>
     <string name="home_blur_style_classic">Classic</string>
     <string name="home_blur_style_fluid">Fluid</string>
@@ -141,12 +130,12 @@
     <string name="home_blur_brightness_format">Home Diffusion Brightness: %1$d%%</string>
     <string name="home_blur_photo_section_title">Home Screen Standby Wallpaper (when music stops)</string>
     <string name="btn_pick_home_blur_photo">Choose Home Screen Standby Photo</string>
-    <string name="status_home_blur_photo_ok">✅ Custom home standby photo active</string>
-    <string name="status_home_blur_video_ok">🎬 Custom home standby video active (%1$s)</string>
+    <string name="status_home_blur_photo_ok">Custom home standby photo active</string>
+    <string name="status_home_blur_video_ok">Custom home standby video active (%1$s)</string>
     <string name="btn_pick_home_photo">Choose Home Screen Photo</string>
-    <string name="status_home_photo_ok">✅ Custom home screen photo active</string>
-    <string name="status_home_video_ok">🎬 Custom home screen video active (%1$s)</string>
-    <string name="status_home_photo_none">ℹ️ Using standby wallpaper as fallback</string>
+    <string name="status_home_photo_ok">Custom home screen photo active</string>
+    <string name="status_home_video_ok">Custom home screen video active (%1$s)</string>
+    <string name="status_home_photo_none">Using standby wallpaper as fallback</string>
 
     <string name="card_pos_title">Artwork &amp; Blur Adjustments</string>
     <string name="preview_caption">Live Lockscreen Preview</string>
@@ -188,41 +177,41 @@
     <string name="btn_activate_wallpaper">Activate Live Wallpaper</string>
     <string name="toast_error_generic">Could not open system screen</string>
 
-    <string name="btn_export_settings">📤 Export (.json)</string>
-    <string name="btn_import_settings">📥 Import (.json)</string>
+    <string name="btn_export_settings">Export (.json)</string>
+    <string name="btn_import_settings">Import (.json)</string>
     <string name="toast_export_success">Settings exported successfully!</string>
     <string name="toast_export_error">Could not export settings.</string>
     <string name="toast_import_success">Settings imported. Artwork search reset to Offline.</string>
     <string name="toast_import_error">Invalid or unreadable settings file.</string>
 
     <string name="crop_dialog_title">Adjust Wallpaper Crop</string>
-    <string name="crop_dialog_hint">Drag with 1 finger to move • Pinch with 2 fingers to zoom</string>
+    <string name="crop_dialog_hint">Drag to move, pinch to zoom or tap to reset. You can also use the buttons below.</string>
     <string name="btn_save_crop">Save Wallpaper</string>
     <string name="btn_cancel">Cancel</string>
 
-    <string name="btn_faq">❓ Frequently Asked Questions (FAQ)</string>
-    <string name="faq_dialog_title">❓ Frequently Asked Questions</string>
+    <string name="btn_faq">Frequently Asked Questions (FAQ)</string>
+    <string name="faq_dialog_title">Frequently Asked Questions</string>
 
     <string name="faq_q1">1. How do I keep the last album cover on my Lockscreen without keeping it on my Home Screen?</string>
-    <string name="faq_a1">Enable both \"Keep last album cover when paused\" and \"Show music artwork on Lockscreen only\". Then pick your preferred static Home Screen photo and apply MusicWallpaper to \"Home and lock screens\". The last cover stays active only on the Lockscreen even after music stops.</string>
+    <string name="faq_a1">In Screens, keep the last cover when paused. Choose Custom for the Home screen and pick a photo or video. Apply the wallpaper to both screens in Android.</string>
 
-    <string name="faq_q2">2. Why can\'t I enable \"Use diffused album blur on Home Screen\" and \"Show music artwork on Lockscreen only\" at the same time?</string>
-    <string name="faq_a2">Both toggles control different Home Screen behaviors while music is playing:\n• Diffused album blur: fills your Home Screen with a soft blur of the current album and returns to its standby photo when music stops.\n• Lockscreen only: always keeps your chosen static photo on the Home Screen.\nEach option has its own independent photo picker.</string>
+    <string name="faq_q2">2. How do I blur the Home screen?</string>
+    <string name="faq_a2">Turn off Show original artwork in Artwork. In Screens, choose Diffusion. Select a separate standby image or use the main standby wallpaper.</string>
 
-    <string name="faq_q3">3. My device already lets me apply Live Wallpapers to the Lockscreen only. Do I need \"Show music artwork on Lockscreen only\"?</string>
-    <string name="faq_a3">No. That option is only for devices/ROMs that don\'t allow applying Live Wallpapers exclusively to the Lockscreen. If your phone lets you set it on the Lockscreen alone, leave this toggle off.</string>
+    <string name="faq_q3">3. Can I change just the lock screen?</string>
+    <string name="faq_a3">Choose the lock screen in the Android picker if available. Otherwise use Custom in Screens to keep your own photo or video on the Home screen.</string>
 
     <string name="faq_q4">4. Android blocked Notification Access with \"Restricted setting\". How do I unlock it?</string>
     <string name="faq_a4">Grant notification access only if you trust this build. Android may restrict sideloaded apps. Check the app information in system settings.</string>
 
     <string name="faq_q5">5. How do I stop YouTube, Reels, or browsers from changing my wallpaper?</string>
-    <string name="faq_a5">In the Behavior tab, tap \"Ignored Apps\" and check any video players, social media apps, or browsers you don\'t want MusicWallpaper to track.</string>
+    <string name="faq_a5">Open Setup or Playback. Use Ignored Apps to block individual apps or turn on Only selected players to choose which apps can supply artwork.</string>
 
     <string name="faq_q6">6. Why are some songs static or take a few seconds to update on slow Wi-Fi?</string>
-    <string name="faq_a6">Offline uses the local player cover. Online and Auto depend on Apple availability. Some albums have no animation.</string>
+    <string name="faq_a6">Offline uses the player cover. Auto and Online depend on Apple availability. Max always uses still covers. Choose a fixed resolution in Artwork to allow animation.</string>
 
     <string name="faq_q7">7. Does keeping the animated cover on pause or using Home Screen Diffusion drain a lot of battery?</string>
-    <string name="faq_a7">No. Both the video decoder (ExoPlayer) and GPU blur passes automatically pause whenever the screen turns off. On the Home Screen with Diffusion enabled, the crossfade lasts 260ms and video playback pauses right after, keeping battery usage virtually zero.</string>
+    <string name="faq_a7">Video and moving effects can use more power. Choose Reduce motion in System and enable the Battery Saver option in Playback. Actual usage varies by device.</string>
 
     <string name="faq_q8">8. Why doesn\'t \"Dynamic System Colors (Material You)\" show up on my phone?</string>
     <string name="faq_a8">This feature is exclusively enabled on Google Pixel 7 or newer devices, as it relies on Pixel\'s native Material You lockscreen color engine (with a strict 60-second cooldown to protect CPU performance).</string>
@@ -244,4 +233,53 @@
     <string name="allowed_players">Select allowed players</string>
     <string name="allowed_count">Allowed players (%1$d)</string>
     <string name="preview_waiting">Play music to preview</string>
+
+    <string name="setup">Setup</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_open">Open editor</string>
+    <string name="setup_title">Your music, on screen</string>
+    <string name="setup_intro">Turn album covers into your wallpaper. You can edit first and finish setup later.</string>
+    <string name="setup_players">Choose players</string>
+    <string name="setup_access">Connect your music</string>
+    <string name="setup_apply">Set your wallpaper</string>
+    <string name="setup_picker">Android will show a preview and ask where to apply it.</string>
+    <string name="editor_title">Wallpaper</string>
+    <string name="editor_back">Back to editor</string>
+    <string name="editor_artwork">Artwork</string>
+    <string name="editor_screens">Screens</string>
+    <string name="editor_playback">Playback</string>
+    <string name="editor_system">System</string>
+    <string name="editor_example">Sample artwork</string>
+    <string name="editor_live">Player artwork</string>
+    <string name="editor_standby">Standby photo</string>
+    <string name="editor_video">Video still</string>
+    <string name="editor_expand">Expand preview</string>
+    <string name="editor_collapse">Close preview</string>
+    <string name="editor_connect">Connect a player in Setup to see your music.</string>
+    <string name="editor_wait">Play music with artwork to preview it here.</string>
+    <string name="editor_blocked">No players allowed. Select a player in Setup.</string>
+    <string name="editor_motion">Reduce motion</string>
+    <string name="editor_motion_hint">Stop decorative effects, zoom, parallax and interface animations. Video playback is separate.</string>
+    <string name="home_match">Album cover</string>
+    <string name="home_blurred">Diffusion</string>
+    <string name="home_custom">Custom</string>
+    <string name="home_original_hint">Custom keeps album art on the lock screen only. Turn off original artwork in Artwork to enable Diffusion.</string>
+    <string name="home_choice_hint">Diffusion softens the cover behind icons. Custom keeps album art on the lock screen only.</string>
+    <string name="crop_left">Move left</string>
+    <string name="crop_right">Move right</string>
+    <string name="crop_up">Move up</string>
+    <string name="crop_down">Move down</string>
+    <string name="crop_in">Zoom in</string>
+    <string name="crop_out">Zoom out</string>
+    <string name="no_apps">No matching apps</string>
+    <string name="confirm_reset">Reset visual adjustments? This cannot be undone.</string>
+    <string name="confirm_import">Replace current settings? Artwork search will return to Offline.</string>
+    <string name="confirm_cache">Remove downloaded artwork from this device?</string>
+    <string name="still_only">Max is selected. Choose a fixed resolution in Artwork to allow animated covers.</string>
+    <string name="preview_show_art">Preview artwork</string>
+    <string name="preview_show_standby">Preview standby</string>
+    <string name="preview_custom_empty">No Home screen media selected</string>
+    <string name="player_empty">No players selected. All players are blocked.</string>
+    <string name="crop_reset">Reset crop</string>
+    <string name="preview_switch">%1$s · %2$s</string>
 </resources>

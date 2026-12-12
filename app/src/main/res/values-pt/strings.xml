@@ -3,19 +3,13 @@
     <string name="app_subtitle">Capas Animadas na Tela de Bloqueio</string>
 
     <string name="preview_section_label">PRÉVIA AO VIVO</string>
-    <string name="preview_tab_lockscreen">Tela de Bloqueio</string>
-    <string name="preview_tab_home">Tela Inicial</string>
+    <string name="preview_tab_lockscreen">Bloqueio</string>
+    <string name="preview_tab_home">Tela inicial</string>
     <string name="preview_home_blur_badge">Difusão (Blur)</string>
     <string name="preview_home_photo_badge">Foto Fixa</string>
 
-    <string name="service_status_active">Serviço Ativo</string>
-    <string name="service_status_inactive">Wallpaper Inativo</string>
-    <string name="service_status_perm_needed">Permissão Pendente</string>
-    <string name="btn_configure_wallpaper">Configurar Live Wallpaper</string>
-
-    <string name="tab_appearance">Aparência</string>
-    <string name="tab_behavior">Comportamento</string>
-    <string name="tab_system">Sistema</string>
+    <string name="service_status_active">Alterar papel de parede</string>
+    <string name="btn_configure_wallpaper">Definir papel de parede</string>
 
     <string name="section_shadows_title">Sombras &amp; Gradientes</string>
     <string name="section_presets_title">Presets Visuais Rápidos</string>
@@ -60,12 +54,11 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
 
-    <string name="card_perm_title">Detecção de Música</string>
-    <string name="card_perm_desc">O Android concede acesso amplo às notificações. Este app usa o acesso apenas para detectar sessões de mídia e obter capas e dados das faixas. Use a lista de exclusões para ignorar apps.</string>
-    <string name="perm_status_ok">● Permissão Concedida</string>
-    <string name="perm_status_missing">● Permissão Pendente</string>
-    <string name="btn_grant_perm">Configurar Permissão</string>
-    <string name="btn_restricted_help">⚠️ Permissão bloqueada (Android 13+)? Veja como liberar</string>
+    <string name="card_perm_desc">O Android concede acesso amplo às notificações. O MusicWallpaper usa esse acesso para sessões de mídia, faixas e capas. A busca começa offline.</string>
+    <string name="perm_status_ok">Permissão Concedida</string>
+    <string name="perm_status_missing">Permissão Pendente</string>
+    <string name="btn_grant_perm">Acesso às notificações</string>
+    <string name="btn_restricted_help">Permissão bloqueada (Android 13+)? Veja como liberar</string>
     <string name="restricted_help_title">Liberar Configuração Restrita (Android 13+)</string>
     <string name="restricted_help_msg">O acesso às notificações é sensível. Verifique o APK antes de conceder acesso. Em alguns aparelhos, o menu de informações do app oferece Permitir configurações restritas. Respeite as restrições do aparelho.</string>
     <string name="btn_open_app_info">Abrir Informações do App</string>
@@ -83,7 +76,7 @@
     <string name="search_mode_desc_offline">Padrão. Usa a capa local do player, sem buscas online.</string>
 
     <string name="chk_wifi_only_title">Capas animadas apenas no Wi-Fi</string>
-    <string name="chk_wifi_only_desc">Economiza dados móveis usando capas estáticas no 4G/5G e reproduzindo vídeos .m3u8 somente conectado ao Wi-Fi.</string>
+    <string name="chk_wifi_only_desc">Só capas animadas exigem Wi-Fi. Buscas online e imagens estáticas podem usar dados móveis.</string>
 
     <string name="chk_battery_saver_title">Pausar animações em Economia de Bateria</string>
     <string name="chk_battery_saver_desc">Congela automaticamente capas animadas em um quadro nítido enquanto o modo Economia de Bateria do Android estiver ativo.</string>
@@ -96,20 +89,20 @@
     <string name="cache_limit_200mb">200 MB</string>
     <string name="cache_limit_1gb">1 GB</string>
     <string name="cache_limit_5gb">5 GB</string>
-    <string name="btn_clear_cache">🗑️ Limpar Cache de Capas (%1$s)</string>
+    <string name="btn_clear_cache">Limpar Cache de Capas (%1$s)</string>
     <string name="toast_cache_cleared">Cache de capas limpo com sucesso!</string>
 
-    <string name="btn_reload_current_track">🔄 Recarregar capa desta música</string>
-    <string name="toast_reload_current_track_started">Cache da faixa atual limpo. Buscando nova capa…</string>
+    <string name="btn_reload_current_track">Recarregar capa desta música</string>
+    <string name="toast_reload_current_track_started">Atualização da capa solicitada.</string>
 
     <string name="card_photo_title">Papéis de Parede (Bloqueio e Inicial)</string>
     <string name="card_photo_desc">A foto ou vídeo de espera (até 50 MB) é exibido automaticamente após pausar a música.</string>
     <string name="btn_pick_photo">Escolher Foto da Tela de Bloqueio</string>
-    <string name="btn_pick_standby_photo">🖼️ Escolher Foto</string>
-    <string name="btn_pick_standby_video">🎬 Escolher Vídeo</string>
-    <string name="status_photo_ok">✅ Foto de espera ativa</string>
-    <string name="status_video_ok">🎬 Vídeo de espera ativo (%1$s)</string>
-    <string name="status_photo_none">ℹ️ Nenhuma foto ou vídeo de espera escolhido ainda</string>
+    <string name="btn_pick_standby_photo">Escolher Foto</string>
+    <string name="btn_pick_standby_video">Escolher Vídeo</string>
+    <string name="status_photo_ok">Foto de espera ativa</string>
+    <string name="status_video_ok">Vídeo de espera ativo (%1$s)</string>
+    <string name="status_photo_none">Nenhuma foto ou vídeo de espera escolhido ainda</string>
     <string name="chooser_title">Escolha uma foto</string>
     <string name="chooser_video_title">Escolha um vídeo (máx. 50 MB)</string>
     <string name="toast_photo_saved">Papel de parede salvo com sucesso!</string>
@@ -124,11 +117,7 @@
     <string name="chk_pause_cover_on_pause_title">Pausar capa animada ao pausar a música</string>
     <string name="chk_pause_cover_on_pause_desc">Congela o vídeo da capa animada (.m3u8) no quadro atual enquanto a música estiver pausada e retoma automaticamente ao dar play.</string>
 
-    <string name="chk_lockscreen_only_title">Exibir música apenas na Tela de Bloqueio</string>
-    <string name="chk_lockscreen_only_desc">Use apenas se seu aparelho não permitir aplicar o MusicWallpaper só na tela de bloqueio. Escolha a foto abaixo e aplique em \"Tela inicial e tela de bloqueio\".</string>
     <string name="home_photo_section_title">Aparência da Tela Inicial</string>
-    <string name="chk_home_blur_title">Usar difusão (Blur) da capa na Tela Inicial</string>
-    <string name="chk_home_blur_desc">Preenche a Tela Inicial com o efeito difuso suavizado da capa do álbum atual, sem atrapalhar a leitura dos ícones e widgets.</string>
     <string name="home_blur_style_title">Estilo da difusão</string>
     <string name="home_blur_style_classic">Clássico</string>
     <string name="home_blur_style_fluid">Fluido</string>
@@ -141,12 +130,12 @@
     <string name="home_blur_brightness_format">Brilho da Difusão na Tela Inicial: %1$d%%</string>
     <string name="home_blur_photo_section_title">Papel de Parede da Tela Inicial (quando a música parar)</string>
     <string name="btn_pick_home_blur_photo">Escolher Foto de Espera da Tela Inicial</string>
-    <string name="status_home_blur_photo_ok">✅ Foto de espera da tela inicial ativa</string>
-    <string name="status_home_blur_video_ok">🎬 Vídeo de espera da tela inicial ativo (%1$s)</string>
+    <string name="status_home_blur_photo_ok">Foto de espera da tela inicial ativa</string>
+    <string name="status_home_blur_video_ok">Vídeo de espera da tela inicial ativo (%1$s)</string>
     <string name="btn_pick_home_photo">Escolher Foto da Tela Inicial</string>
-    <string name="status_home_photo_ok">✅ Foto da tela inicial personalizada ativa</string>
-    <string name="status_home_video_ok">🎬 Vídeo da tela inicial personalizado ativo (%1$s)</string>
-    <string name="status_home_photo_none">ℹ️ Usando o papel de parede de espera como padrão</string>
+    <string name="status_home_photo_ok">Foto da tela inicial personalizada ativa</string>
+    <string name="status_home_video_ok">Vídeo da tela inicial personalizado ativo (%1$s)</string>
+    <string name="status_home_photo_none">Usando o papel de parede de espera como padrão</string>
 
     <string name="card_pos_title">Ajustes da Capa e Blur</string>
     <string name="preview_caption">Prévia da Tela de Bloqueio</string>
@@ -188,41 +177,41 @@
     <string name="btn_activate_wallpaper">Ativar Papel de Parede</string>
     <string name="toast_error_generic">Não foi possível abrir a tela do sistema</string>
 
-    <string name="btn_export_settings">📤 Exportar (.json)</string>
-    <string name="btn_import_settings">📥 Importar (.json)</string>
+    <string name="btn_export_settings">Exportar (.json)</string>
+    <string name="btn_import_settings">Importar (.json)</string>
     <string name="toast_export_success">Configurações exportadas com sucesso!</string>
     <string name="toast_export_error">Não foi possível exportar as configurações.</string>
     <string name="toast_import_success">Configurações importadas. Busca de capas em Offline.</string>
     <string name="toast_import_error">Arquivo de configurações inválido ou corrompido.</string>
 
     <string name="crop_dialog_title">Ajustar Papel de Parede</string>
-    <string name="crop_dialog_hint">Arraste com 1 dedo para mover • Pinça com 2 dedos para zoom</string>
+    <string name="crop_dialog_hint">Arraste para mover, pince para ampliar ou toque para redefinir. Você também pode usar os botões abaixo.</string>
     <string name="btn_save_crop">Salvar Papel de Parede</string>
     <string name="btn_cancel">Cancelar</string>
 
-    <string name="btn_faq">❓ Perguntas Frequentes (FAQ)</string>
-    <string name="faq_dialog_title">❓ Perguntas Frequentes (FAQ)</string>
+    <string name="btn_faq">Perguntas Frequentes (FAQ)</string>
+    <string name="faq_dialog_title">Perguntas Frequentes (FAQ)</string>
 
     <string name="faq_q1">1. Como mantenho a última capa do álbum na Tela de Bloqueio sem que ela permaneça na Tela Inicial?</string>
-    <string name="faq_a1">Ative \"Manter última capa quando a música parar\" e também \"Exibir música apenas na Tela de Bloqueio\". Escolha a foto fixa desejada para a Tela Inicial e aplique o MusicWallpaper em \"Tela inicial e tela de bloqueio\". Assim, a última capa continua ativa só na Tela de Bloqueio mesmo após a música parar.</string>
+    <string name="faq_a1">Em Telas, mantenha a última capa ao pausar. Escolha Personalizada para a tela inicial, selecione uma foto ou vídeo e aplique o papel de parede às duas telas no Android.</string>
 
-    <string name="faq_q2">2. Por que não consigo marcar \"Usar difusão (Blur) na Tela Inicial\" e \"Exibir música apenas na Tela de Bloqueio\" ao mesmo tempo?</string>
-    <string name="faq_a2">As duas opções controlam comportamentos diferentes para a Tela Inicial enquanto há música tocando:\n• Difusão (Blur) na Tela Inicial: exibe o efeito difuso do álbum atual e volta para a foto de espera quando a música para.\n• Apenas na Tela de Bloqueio: mantém sempre a foto fixa na Tela Inicial.\nCada opção tem seu próprio seletor independente de foto.</string>
+    <string name="faq_q2">2. Como desfocar a tela inicial?</string>
+    <string name="faq_a2">Desative a capa original em Capa. Em Telas, escolha Difusão. Selecione uma imagem de espera separada ou use o papel de parede de espera principal.</string>
 
-    <string name="faq_q3">3. Meu aparelho já permite aplicar Live Wallpapers só na Tela de Bloqueio. Preciso ativar \"Exibir música apenas na Tela de Bloqueio\"?</string>
-    <string name="faq_a3">Não. Essa opção é apenas para aparelhos que não permitem aplicar papéis de parede animados exclusivamente na Tela de Bloqueio. Se o seu celular já permite aplicar só na Tela de Bloqueio, deixe essa chave desativada.</string>
+    <string name="faq_q3">3. Posso mudar só a tela de bloqueio?</string>
+    <string name="faq_a3">Escolha a tela de bloqueio no Android, se disponível. Outra opção é escolher Personalizada em Telas para manter sua foto ou vídeo na tela inicial.</string>
 
     <string name="faq_q4">4. O Android bloqueou o Acesso a Notificações com \"Configuração restrita\". Como liberar?</string>
     <string name="faq_a4">Só conceda acesso às notificações se confiar nesta versão. O Android pode restringir apps instalados por APK. Consulte as informações do app nas configurações.</string>
 
     <string name="faq_q5">5. Como evitar que vídeos do YouTube, Reels ou navegadores troquem a capa do papel de parede?</string>
-    <string name="faq_a5">Na aba Comportamento, toque em \"Apps Ignorados\" e marque os aplicativos de vídeo, redes sociais ou navegadores que você não deseja monitorar.</string>
+    <string name="faq_a5">Abra Configuração ou Reprodução. Use Apps Ignorados para bloquear apps ou permita apenas os players selecionados.</string>
 
     <string name="faq_q6">6. Por que algumas músicas ficam estáticas ou demoram alguns segundos no Wi-Fi lento?</string>
-    <string name="faq_a6">Offline usa a capa local. Online e Auto dependem da disponibilidade da Apple. Alguns álbuns não têm animação.</string>
+    <string name="faq_a6">Offline usa a capa do player. Auto e Online dependem da Apple. Máx. usa apenas capas estáticas. Escolha uma resolução fixa em Capa para permitir animações.</string>
 
     <string name="faq_q7">7. Manter a capa animada ao pausar ou usar a Difusão na Tela Inicial gasta muita bateria?</string>
-    <string name="faq_a7">Não. O vídeo (ExoPlayer) e o blur na GPU pausam automaticamente quando a tela apaga. Na Tela Inicial com Difusão ativa, a transição dura 260ms e o vídeo pausa logo em seguida, mantendo o consumo praticamente nulo.</string>
+    <string name="faq_a7">Vídeos e efeitos em movimento podem gastar mais energia. Ative Reduzir movimento em Sistema e a economia de bateria em Reprodução. O consumo varia por aparelho.</string>
 
     <string name="faq_q8">8. Por que a opção \"Cores Dinâmicas da Capa (Material You)\" não aparece no meu aparelho?</string>
     <string name="faq_a8">Esse recurso é exclusivo para aparelhos Google Pixel 7 ou superior, pois depende do motor nativo Material You na Tela de Bloqueio (com intervalo mínimo de 60 segundos entre trocas para proteger a CPU).</string>
@@ -244,4 +233,53 @@
     <string name="allowed_players">Selecionar players permitidos</string>
     <string name="allowed_count">Players permitidos (%1$d)</string>
     <string name="preview_waiting">Toque uma música</string>
+
+    <string name="setup">Configuração</string>
+    <string name="setup_skip">Pular</string>
+    <string name="setup_open">Abrir editor</string>
+    <string name="setup_title">Sua música na tela</string>
+    <string name="setup_intro">Use capas de álbuns como papel de parede. Você pode editar agora e concluir a configuração depois.</string>
+    <string name="setup_players">Escolha os players</string>
+    <string name="setup_access">Conecte sua música</string>
+    <string name="setup_apply">Defina o papel de parede</string>
+    <string name="setup_picker">O Android mostrará uma prévia e perguntará onde aplicar.</string>
+    <string name="editor_title">Papel de parede</string>
+    <string name="editor_back">Voltar ao editor</string>
+    <string name="editor_artwork">Capa</string>
+    <string name="editor_screens">Telas</string>
+    <string name="editor_playback">Reprodução</string>
+    <string name="editor_system">Sistema</string>
+    <string name="editor_example">Capa de exemplo</string>
+    <string name="editor_live">Capa do player</string>
+    <string name="editor_standby">Foto de espera</string>
+    <string name="editor_video">Quadro do vídeo</string>
+    <string name="editor_expand">Ampliar prévia</string>
+    <string name="editor_collapse">Fechar prévia</string>
+    <string name="editor_connect">Conecte um player na configuração para ver sua música.</string>
+    <string name="editor_wait">Toque uma música com capa para vê-la aqui.</string>
+    <string name="editor_blocked">Nenhum player permitido. Escolha um na configuração.</string>
+    <string name="editor_motion">Reduzir movimento</string>
+    <string name="editor_motion_hint">Desativa efeitos de movimento, zoom, paralaxe e animações da interface. A reprodução de vídeos é independente.</string>
+    <string name="home_match">Capa do álbum</string>
+    <string name="home_blurred">Difusão</string>
+    <string name="home_custom">Personalizada</string>
+    <string name="home_original_hint">Personalizada mostra a capa só na tela de bloqueio. Desative a capa original em Capa para usar Difusão.</string>
+    <string name="home_choice_hint">Difusão suaviza a capa atrás dos ícones. Personalizada mantém a capa só na tela de bloqueio.</string>
+    <string name="crop_left">Mover para a esquerda</string>
+    <string name="crop_right">Mover para a direita</string>
+    <string name="crop_up">Mover para cima</string>
+    <string name="crop_down">Mover para baixo</string>
+    <string name="crop_in">Ampliar</string>
+    <string name="crop_out">Reduzir</string>
+    <string name="no_apps">Nenhum app encontrado</string>
+    <string name="confirm_reset">Redefinir os ajustes visuais? Não é possível desfazer.</string>
+    <string name="confirm_import">Substituir as configurações atuais? A busca de capas voltará ao modo Offline.</string>
+    <string name="confirm_cache">Remover capas baixadas deste dispositivo?</string>
+    <string name="still_only">Máx. selecionado. Escolha uma resolução fixa em Capa para permitir capas animadas.</string>
+    <string name="preview_show_art">Ver capa</string>
+    <string name="preview_show_standby">Ver espera</string>
+    <string name="preview_custom_empty">Nenhuma mídia para a tela inicial</string>
+    <string name="player_empty">Nenhum player selecionado. Todos estão bloqueados.</string>
+    <string name="crop_reset">Redefinir recorte</string>
+    <string name="preview_switch">%1$s · %2$s</string>
 </resources>

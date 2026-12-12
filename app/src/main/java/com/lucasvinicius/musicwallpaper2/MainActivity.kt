@@ -69,7 +69,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.PathParser
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -80,46 +79,46 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-class MainActivity : AppCompatActivity() {
+internal data class AppPalette(
+    val isDark: Boolean,
+    val bg: Int,
+    val cardBg: Int,
+    val cardStroke: Int,
+    val subCardBg: Int,
+    val subCardStroke: Int,
+    val toggleRowBg: Int,
+    val secondaryBtnBg: Int,
+    val secondaryBtnText: Int,
+    val primaryText: Int,
+    val secondaryText: Int,
+    val mutedText: Int,
+    val bodyText: Int,
+    val accent: Int,
+    val accentSoft: Int,
+    val accentOnPrimary: Int,
+    val accentSoftText: Int,
+    val badgeOk: Int,
+    val badgeWarn: Int,
+    val badgeMissing: Int,
+    val warnBg: Int,
+    val warnStroke: Int,
+    val warnText: Int,
+    val diagBg: Int,
+    val diagStroke: Int,
+    val inputBg: Int,
+    val pillUnselectedBg: Int,
+    val pillUnselectedStroke: Int,
+    val previewPlaceholder: Int,
+    val previewFrameBorder: Int,
+    val dialogStroke: Int,
+    val switchOffTrack: Int,
+    val switchOffStroke: Int,
+    val switchOffThumb: Int,
+    val sliderTrackBg: Int,
+    val dividerColor: Int
+)
 
-    private data class AppPalette(
-        val isDark: Boolean,
-        val bg: Int,
-        val cardBg: Int,
-        val cardStroke: Int,
-        val subCardBg: Int,
-        val subCardStroke: Int,
-        val toggleRowBg: Int,
-        val secondaryBtnBg: Int,
-        val secondaryBtnText: Int,
-        val primaryText: Int,
-        val secondaryText: Int,
-        val mutedText: Int,
-        val bodyText: Int,
-        val accent: Int,
-        val accentSoft: Int,
-        val accentOnPrimary: Int,
-        val accentSoftText: Int,
-        val badgeOk: Int,
-        val badgeWarn: Int,
-        val badgeMissing: Int,
-        val warnBg: Int,
-        val warnStroke: Int,
-        val warnText: Int,
-        val diagBg: Int,
-        val diagStroke: Int,
-        val inputBg: Int,
-        val pillUnselectedBg: Int,
-        val pillUnselectedStroke: Int,
-        val previewPlaceholder: Int,
-        val previewFrameBorder: Int,
-        val dialogStroke: Int,
-        val switchOffTrack: Int,
-        val switchOffStroke: Int,
-        val switchOffThumb: Int,
-        val sliderTrackBg: Int,
-        val dividerColor: Int
-    )
+class MainActivity : AppCompatActivity() {
 
     private enum class VisualPreset(
         val labelRes: Int,
@@ -225,16 +224,19 @@ class MainActivity : AppCompatActivity() {
     )
 
     private lateinit var palette: AppPalette
-    private var previewGeneration = 0
+    @Volatile private var previewGeneration = 0
     private var playerImageSize: TextView? = null
     private val localPreview by lazy { LocalPreview(this) { loadLocalPreview(it) } }
 
-    private var activeTabIndex = 0
+    private var workspace: EditorWorkspace? = null
     private var isPreviewHomeMode = false
-
-    private var serviceStatusDot: View? = null
-    private var serviceStatusText: TextView? = null
-    private var serviceStatusPill: LinearLayout? = null
+    private var previewStandby: Boolean? = null
+    private var selectPreviewScreen: (Boolean) -> Unit = {}
+    private var emptyPlayers: TextView? = null
+    private var currentCover: Bitmap? = null
+    private var pendingCrop: Pair<Uri, String>? = null
+    private var cropView: InteractiveCropView? = null
+    private var limitMessage: TextView? = null
 
     private var permStatusBadge: TextView? = null
     private var btnRestrictedHelp: Button? = null
@@ -278,7 +280,11 @@ class MainActivity : AppCompatActivity() {
 
     private val artworkReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == "com.lucasvinicius.musicwallpaper2.ACTION_ARTWORK_CHANGED") {
+            if (intent?.action == "com.lucasvinicius.musicwallpaper2.ACTION_DEFAULT_WALLPAPER_UPDATED") {
+                updatePhotoStatusUI()
+                previewStandby = true
+                loadLocalPreview(currentCover)
+            } else if (intent?.action == "com.lucasvinicius.musicwallpaper2.ACTION_ARTWORK_CHANGED") {
                 updateCacheSizeUI()
                 localPreview.refresh()
             }
@@ -351,18 +357,28 @@ class MainActivity : AppCompatActivity() {
         if (seedColor != null) {
             Color.colorToHSV(seedColor, seedHsv)
         } else {
-            Color.colorToHSV(Color.parseColor("#8AB4F8"), seedHsv)
+            Color.colorToHSV(Color.parseColor("#C1B5FF"), seedHsv)
         }
 
         val hue = seedHsv[0]
         val baseSat = seedHsv[1]
+        fun legible(seed: Int): Int {
+            val ink = if (isDark) Color.parseColor("#1A1310") else Color.WHITE
+            val surface = if (isDark) Color.parseColor("#383844") else Color.parseColor("#DFE4EF")
+            var value = seed
+            while (androidx.core.graphics.ColorUtils.calculateContrast(ink, value) < 4.5 ||
+                androidx.core.graphics.ColorUtils.calculateContrast(value, surface) < 4.5) {
+                value = blendColors(value, if (isDark) Color.WHITE else Color.BLACK, .08f)
+            }
+            return value
+        }
 
         return if (isDark) {
-            val accent = if (hasSeed) {
+            val accent = legible(if (hasSeed) {
                 Color.HSVToColor(floatArrayOf(hue, baseSat.coerceIn(0.48f, 0.78f), 0.96f))
             } else {
-                Color.parseColor("#8AB4F8")
-            }
+                Color.parseColor("#C1B5FF")
+            })
             val accentSoft = if (hasSeed) {
                 Color.HSVToColor(floatArrayOf(hue, (baseSat * 0.50f).coerceIn(0.24f, 0.44f), 0.96f))
             } else {
@@ -393,7 +409,7 @@ class MainActivity : AppCompatActivity() {
                 secondaryBtnText = Color.parseColor("#F5F1EE"),
                 primaryText = Color.parseColor("#F8F4F1"),
                 secondaryText = blendColors(Color.parseColor("#A4A2AA"), accentSoft, 0.22f),
-                mutedText = blendColors(Color.parseColor("#7E7D86"), accentSoft, 0.18f),
+                mutedText = blendColors(Color.parseColor("#ABA8B6"), accentSoft, 0.18f),
                 bodyText = blendColors(Color.parseColor("#D8D6DE"), accentSoft, 0.14f),
                 accent = accent,
                 accentSoft = accentSoft,
@@ -420,15 +436,15 @@ class MainActivity : AppCompatActivity() {
                 dividerColor = blendColors(Color.parseColor("#2A2931"), surfaceTint, 0.24f)
             )
         } else {
-            val accent = if (hasSeed) {
+            val accent = legible(if (hasSeed) {
                 Color.HSVToColor(floatArrayOf(hue, baseSat.coerceIn(0.54f, 0.82f), 0.72f))
             } else {
-                Color.parseColor("#1A73E8")
-            }
+                Color.parseColor("#5142B6")
+            })
             val accentSoft = if (hasSeed) {
                 blendColors(Color.WHITE, accent, 0.22f)
             } else {
-                Color.parseColor("#DCEBFF")
+                Color.parseColor("#E4DEFF")
             }
             val bg = if (hasSeed) blendColors(Color.parseColor("#F6F6F8"), accent, 0.05f) else Color.parseColor("#F4F6FA")
             val cardBg = Color.WHITE
@@ -449,15 +465,15 @@ class MainActivity : AppCompatActivity() {
                 secondaryBtnText = Color.parseColor("#1B1918"),
                 primaryText = Color.parseColor("#161515"),
                 secondaryText = Color.parseColor("#59565C"),
-                mutedText = Color.parseColor("#75727A"),
+                mutedText = Color.parseColor("#555360"),
                 bodyText = Color.parseColor("#3A383E"),
                 accent = accent,
                 accentSoft = accentSoft,
                 accentOnPrimary = Color.WHITE,
                 accentSoftText = Color.parseColor("#1E1816"),
-                badgeOk = Color.parseColor("#1E8E3E"),
+                badgeOk = Color.parseColor("#166835"),
                 badgeWarn = Color.parseColor("#B06A00"),
-                badgeMissing = Color.parseColor("#D93025"),
+                badgeMissing = Color.parseColor("#AE2823"),
                 warnBg = Color.parseColor("#FEF7E0"),
                 warnStroke = Color.parseColor("#F5D67B"),
                 warnText = Color.parseColor("#8C5E00"),
@@ -470,7 +486,7 @@ class MainActivity : AppCompatActivity() {
                 previewFrameBorder = Color.parseColor("#9A97A2"),
                 dialogStroke = cardStroke,
                 switchOffTrack = Color.parseColor("#E1E0E6"),
-                switchOffStroke = Color.parseColor("#B4B1BD"),
+                switchOffStroke = Color.parseColor("#797783"),
                 switchOffThumb = Color.parseColor("#6E6B76"),
                 sliderTrackBg = Color.parseColor("#D9D8E0"),
                 dividerColor = cardStroke
@@ -488,7 +504,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt("active_tab_index", activeTabIndex)
+        workspace?.save(outState)
+        previewStandby?.let { outState.putBoolean("preview_standby", it) }
+        pendingCrop?.let { (uri, name) ->
+            outState.putString("crop_uri", uri.toString())
+            outState.putString("crop_name", name)
+            cropView?.takeIf { it.width > 0 && it.height > 0 }?.let { crop ->
+                outState.putParcelable("crop_area", crop.getNormalizedCropRect())
+            }
+        }
         outState.putBoolean("is_preview_home_mode", isPreviewHomeMode)
     }
 
@@ -499,7 +523,9 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         if (savedInstanceState != null) {
-            activeTabIndex = savedInstanceState.getInt("active_tab_index", 0).coerceIn(0, 2)
+            if (savedInstanceState.containsKey("preview_standby")) {
+                previewStandby = savedInstanceState.getBoolean("preview_standby")
+            }
             isPreviewHomeMode = savedInstanceState.getBoolean("is_preview_home_mode", false)
         }
 
@@ -592,15 +618,12 @@ class MainActivity : AppCompatActivity() {
         }
         var currentHomeUseAlbumBlur = prefs.getBoolean("home_use_album_blur", false)
         var currentLockscreenOnly = prefs.getBoolean("lockscreen_only_mode", false)
-        if (currentHomeUseAlbumBlur && currentLockscreenOnly) {
-            currentLockscreenOnly = false
-            prefs.edit().putBoolean("lockscreen_only_mode", false).apply()
-        }
+        if (currentLockscreenOnly) currentHomeUseAlbumBlur = false
         val savedPixelColors = prefs.getBoolean("pixel_dynamic_colors", false)
-        val currentAppVersion = getInstalledVersionName()
-
-        var previewPillLockTv: TextView? = null
-        var previewPillHomeTv: TextView? = null
+        val previewStage = LivePreviewStageView(this, palette.previewFrameBorder, palette.accentSoft)
+        livePreviewStage = previewStage
+        lateinit var screenChoices: LinearLayout
+        val homeChoicePanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val presetButtons = mutableListOf<Pair<VisualPreset, TextView>>()
 
         fun updatePresetButtonsHighlight() {
@@ -622,6 +645,7 @@ class MainActivity : AppCompatActivity() {
                         currentFilmGrainEnabled == preset.filmGrain &&
                         currentGyroParallaxEnabled == expectedGyro
 
+                tv.isSelected = isMatch
                 tv.setTextColor(if (isMatch) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isMatch) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -632,28 +656,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        fun updatePreviewModePills() {
-            val lockSelected = !isPreviewHomeMode
-            previewPillLockTv?.apply {
-                setTextColor(if (lockSelected) palette.accentSoftText else palette.secondaryText)
-                typeface = if (lockSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
-                background = GradientDrawable().apply {
-                    setColor(if (lockSelected) palette.accentSoft else Color.TRANSPARENT)
-                    cornerRadius = dp(99).toFloat()
-                }
-            }
-            previewPillHomeTv?.apply {
-                setTextColor(if (!lockSelected) palette.accentSoftText else palette.secondaryText)
-                typeface = if (!lockSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
-                background = GradientDrawable().apply {
-                    setColor(if (!lockSelected) palette.accentSoft else Color.TRANSPARENT)
-                    cornerRadius = dp(99).toFloat()
-                }
-            }
-        }
-
+        var previewTarget: Pair<Boolean, HomeMode>? = null
         fun refreshLivePreview() {
-            updatePreviewModePills()
+            val target = isPreviewHomeMode to HomeMode.resolve(directArt, currentLockscreenOnly, currentHomeUseAlbumBlur)
+            if (target != previewTarget) {
+                previewTarget = target
+                loadLocalPreview(currentCover)
+            }
+            styleChoices(screenChoices, if (isPreviewHomeMode) 1 else 0)
             livePreviewStage?.updateParams(
                 directArt = directArt,
                 coverBackground = coverBackground,
@@ -694,334 +704,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         // =========================================================================
-        // CONTAINER RAIZ (TOPO FIXO + CONTEÚDO ROLÁVEL POR ABAS)
-        // =========================================================================
-        val mainRoot = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.bg)
+        selectPreviewScreen = { home ->
+            isPreviewHomeMode = home
+            refreshLivePreview()
         }
-
-        val fixedTopContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(10))
+        screenChoices = coverChoices(
+            listOf(getString(R.string.preview_tab_lockscreen), getString(R.string.preview_tab_home)),
+            if (isPreviewHomeMode) 1 else 0
+        ) { selected ->
+            selectPreviewScreen(selected == 1)
         }
+        val artworkTool = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val systemTool = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        val contentScrollView = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-            isVerticalScrollBarEnabled = false
-            clipToPadding = false
-        }
-
-        val scrollInnerLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(4), dp(18), dp(28))
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { _, insets ->
-            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            fixedTopContainer.setPadding(
-                dp(18),
-                sysBars.top + dp(10),
-                dp(18),
-                dp(8)
-            )
-            scrollInnerLayout.setPadding(
-                dp(18),
-                dp(4),
-                dp(18),
-                sysBars.bottom + dp(24)
-            )
-            insets
-        }
-
-        // =========================================================================
-        // 1. CABEÇALHO COMPACTO (MusicWallpaper + ÍCONE MATERIAL EXPRESSIVE)
-        // =========================================================================
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(2), dp(10))
-        }
-
-        val titleGroup = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val appTitleTv = TextView(this).apply {
-            text = getString(R.string.app_name).removeSuffix(" Personal")
-            maxLines = 1
-            setTextColor(palette.primaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        }
-
-        val versionTv = TextView(this).apply {
-            text = " v$currentAppVersion"
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setPadding(dp(2), 0, 0, dp(2))
-        }
-
-        titleGroup.addView(appTitleTv)
-        titleGroup.addView(versionTv)
-
-        val gearBtn = GearIconView(this, palette.secondaryText).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                setColor(palette.cardBg)
-                cornerRadius = dp(99).toFloat()
-                setStroke(dp(1), palette.cardStroke)
-            }
-            setOnClickListener {
-                showSettingsMenuDialog(currentThemeMode)
-            }
-        }
-
-        headerRow.addView(titleGroup)
-        headerRow.addView(gearBtn)
-        fixedTopContainer.addView(headerRow)
-
-        // =========================================================================
-        // 2. CARD DE PRÉVIA AO VIVO FIXA NO TOPO
-        // =========================================================================
-        val previewCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(11), dp(14), dp(11))
-            background = GradientDrawable().apply {
-                setColor(palette.cardBg)
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), palette.cardStroke)
-            }
-        }
-
-        val previewLabelTv = TextView(this).apply {
-            text = getString(R.string.preview_section_label)
-            setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.08f
-            setPadding(dp(2), 0, 0, dp(8))
-        }
-
-        val previewStage = LivePreviewStageView(
-            this,
-            palette.previewFrameBorder,
-            palette.accentSoft
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(156)
-            )
-        }
-        livePreviewStage = previewStage
-
-        val previewToggleBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = GradientDrawable().apply {
-                setColor(palette.subCardBg)
-                cornerRadius = dp(99).toFloat()
-                setStroke(dp(1), palette.cardStroke)
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = dp(10)
-            }
-        }
-
-        val pillLock = TextView(this).apply {
-            text = getString(R.string.preview_tab_lockscreen)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            setOnClickListener {
-                if (isPreviewHomeMode) {
-                    isPreviewHomeMode = false
-                    refreshLivePreview()
-                }
-            }
-        }
-        val pillHome = TextView(this).apply {
-            text = getString(R.string.preview_tab_home)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            setOnClickListener {
-                if (!isPreviewHomeMode) {
-                    isPreviewHomeMode = true
-                    refreshLivePreview()
-                }
-            }
-        }
-        previewPillLockTv = pillLock
-        previewPillHomeTv = pillHome
-
-        previewToggleBar.addView(pillLock)
-        previewToggleBar.addView(pillHome)
-
-        previewCard.addView(previewLabelTv)
-        previewCard.addView(previewStage)
-        previewCard.addView(previewToggleBar)
-        fixedTopContainer.addView(previewCard)
-        fixedTopContainer.addView(createSpacer(10))
-
-        // =========================================================================
-        // 3. PAINEL DE STATUS EM TEMPO REAL + BOTÃO CTA PRINCIPAL
-        // =========================================================================
-        val statusBarCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                setColor(palette.cardBg)
-                cornerRadius = dp(99).toFloat()
-                setStroke(dp(1), palette.cardStroke)
-            }
-        }
-
-        serviceStatusPill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(8)
-            }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                if (!isNotificationListenerEnabled()) {
-                    try {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
-                        Toast.makeText(this@MainActivity, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    openLiveWallpaperPicker()
-                }
-            }
-        }
-
-        serviceStatusDot = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(9), dp(9)).apply {
-                marginEnd = dp(8)
-            }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(palette.badgeOk)
-            }
-        }
-
-        serviceStatusText = TextView(this).apply {
-            setTextColor(palette.primaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
-        }
-
-        serviceStatusPill?.addView(serviceStatusDot)
-        serviceStatusPill?.addView(serviceStatusText)
-
-        val btnConfigureWallpaper = Button(this).apply {
-            text = getString(R.string.btn_configure_wallpaper)
-            isAllCaps = false
-            setTextColor(palette.accentSoftText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            background = GradientDrawable().apply {
-                setColor(palette.accentSoft)
-                cornerRadius = dp(99).toFloat()
-            }
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            minHeight = 0
-            minimumHeight = 0
-            minWidth = 0
-            minimumWidth = 0
-            compoundDrawablePadding = dp(6)
-            setCompoundDrawablesWithIntrinsicBounds(
-                createGearDrawable(dp(16), palette.accentSoftText),
-                null, null, null
-            )
-            setOnClickListener { openLiveWallpaperPicker() }
-        }
-
-        statusBarCard.addView(serviceStatusPill)
-        statusBarCard.addView(btnConfigureWallpaper)
-        fixedTopContainer.addView(statusBarCard)
-        fixedTopContainer.addView(createSpacer(10))
-
-        // =========================================================================
-        // 4. SELETOR DE ABAS (APARÊNCIA | COMPORTAMENTO | SISTEMA)
-        // =========================================================================
-        val tabsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val tabAppearanceContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val tabBehaviorContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val tabSystemContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        val tabContainers = listOf(tabAppearanceContainer, tabBehaviorContainer, tabSystemContainer)
-        val tabLabels = listOf(
-            getString(R.string.tab_appearance),
-            getString(R.string.tab_behavior),
-            getString(R.string.tab_system)
-        )
-        val tabButtons = mutableListOf<TextView>()
-
-        fun applyActiveTab(index: Int) {
-            activeTabIndex = index.coerceIn(0, 2)
-            tabButtons.forEachIndexed { i, tv ->
-                val selected = (i == activeTabIndex)
-                tv.setTextColor(if (selected) palette.accentOnPrimary else palette.secondaryText)
-                tv.typeface = if (selected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
-                tv.background = GradientDrawable().apply {
-                    setColor(if (selected) palette.accent else palette.cardBg)
-                    cornerRadius = dp(99).toFloat()
-                    if (!selected) {
-                        setStroke(dp(1), palette.cardStroke)
-                    }
-                }
-            }
-            tabContainers.forEachIndexed { i, container ->
-                container.visibility = if (i == activeTabIndex) View.VISIBLE else View.GONE
-            }
-            contentScrollView.scrollTo(0, 0)
-        }
-
-        tabLabels.forEachIndexed { idx, label ->
-            val pill = TextView(this).apply {
-                text = label
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(dp(10), dp(9), dp(10), dp(9))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (idx < tabLabels.lastIndex) marginEnd = dp(8)
-                }
-                setOnClickListener {
-                    if (activeTabIndex != idx) {
-                        applyActiveTab(idx)
-                    }
-                }
-            }
-            tabButtons.add(pill)
-            tabsRow.addView(pill)
-        }
-
-        fixedTopContainer.addView(tabsRow)
-
-        // =========================================================================
-        // ABA 1: APARÊNCIA (PRESETS + SLIDERS + SOMBRAS + COR NO BLUR + TEXTURA/PARALAXE + DIFUSÃO/ZOOM + MODO 1:1 + EXPANSÃO + RESET)
-        // =========================================================================
+        // Artwork
         val presetsCard = createCardLayout().apply {
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
@@ -1036,8 +732,14 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        presetsScroll.addView(presetsRow)
-        presetsCard.addView(presetsScroll)
+        val stackPresets = resources.configuration.fontScale > 1.25f
+        if (stackPresets) {
+            presetsRow.orientation = LinearLayout.VERTICAL
+            presetsCard.addView(presetsRow)
+        } else {
+            presetsScroll.addView(presetsRow)
+            presetsCard.addView(presetsScroll)
+        }
 
         val lockOffsetCard = createSliderCard(
             title = getString(R.string.slider_lock_offset_title),
@@ -1247,7 +949,7 @@ class MainActivity : AppCompatActivity() {
         val gyroParallaxIntensityTitleTv = TextView(this).apply {
             text = getString(R.string.gyro_parallax_intensity_title)
             setTextColor(palette.accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         }
@@ -1267,6 +969,7 @@ class MainActivity : AppCompatActivity() {
         fun styleGyroParallaxIntensityButtons(selectedLevel: Int) {
             for ((level, tv) in gyroIntensityButtons) {
                 val isSelected = (level == selectedLevel)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -1364,7 +1067,7 @@ class MainActivity : AppCompatActivity() {
         val staticZoomSpeedTitleTv = TextView(this).apply {
             text = getString(R.string.static_zoom_speed_title)
             setTextColor(palette.accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         }
@@ -1384,6 +1087,7 @@ class MainActivity : AppCompatActivity() {
         fun styleZoomSpeedButtons(selectedSec: Int) {
             for ((sec, tv) in zoomSpeedButtons) {
                 val isSelected = (sec == selectedSec)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -1418,7 +1122,7 @@ class MainActivity : AppCompatActivity() {
         val staticZoomIntensityTitleTv = TextView(this).apply {
             text = getString(R.string.static_zoom_intensity_title)
             setTextColor(palette.accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(0, dp(12), 0, dp(8))
         }
@@ -1434,6 +1138,7 @@ class MainActivity : AppCompatActivity() {
         fun styleZoomIntensityButtons(selectedPct: Int) {
             for ((pct, tv) in zoomIntensityButtons) {
                 val isSelected = (pct == selectedPct)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -1659,7 +1364,7 @@ class MainActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = getString(preset.labelRes)
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1669,16 +1374,17 @@ class MainActivity : AppCompatActivity() {
                 }
                 setOnClickListener { applyVisualPreset(preset) }
             }
+            if (stackPresets) pill.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
             presetButtons.add(Pair(preset, pill))
             presetsRow.addView(pill)
         }
         updatePresetButtonsHighlight()
 
-        // Referência ao slider de brilho da difusão (criado na Aba 2, resetado aqui)
+        // The Screens brightness slider is also part of the artwork reset.
         var homeBlurBrightnessSliderRef: SliderCard? = null
 
         val btnResetOffset = createSecondaryButton(getString(R.string.btn_reset_pos)).apply {
-            setOnClickListener {
+            fun resetAdjustments() {
                 currentOffsetPercent = 20
                 currentHomeOffsetPercent = 20
                 currentLandscapeHorizontalPercent = 50
@@ -1764,6 +1470,7 @@ class MainActivity : AppCompatActivity() {
                     .apply()
                 notifySettingsChanged()
             }
+            setOnClickListener { confirm(R.string.confirm_reset, ::resetAdjustments) }
         }
 
         val effects = LinearLayout(this).apply {
@@ -1787,28 +1494,65 @@ class MainActivity : AppCompatActivity() {
             addView(createSpacer(6))
             addView(createCardDescription(getString(R.string.cover_backdrop_help)))
         }
+        fun updateHomeChoices() {
+            val choices = if (directArt) listOf(HomeMode.ARTWORK, HomeMode.CUSTOM) else HomeMode.entries
+            val mode = HomeMode.resolve(directArt, currentLockscreenOnly, currentHomeUseAlbumBlur)
+            val labels = choices.map {
+                getString(when (it) {
+                    HomeMode.ARTWORK -> R.string.home_match
+                    HomeMode.DIFFUSION -> R.string.home_blurred
+                    HomeMode.CUSTOM -> R.string.home_custom
+                })
+            }
+            fun showDestination(selected: HomeMode) {
+                homePhotoContainer?.visibility = if (selected == HomeMode.CUSTOM) View.VISIBLE else View.GONE
+                homeBlurPhotoContainer?.visibility = if (selected == HomeMode.DIFFUSION) View.VISIBLE else View.GONE
+                updateHomeControlsVisibility()
+            }
+            homeChoicePanel.removeAllViews()
+            homeChoicePanel.addView(coverChoices(labels, choices.indexOf(mode)) { index ->
+                val selected = choices[index]
+                currentHomeUseAlbumBlur = selected == HomeMode.DIFFUSION
+                currentLockscreenOnly = selected == HomeMode.CUSTOM
+                prefs.edit()
+                    .putBoolean("home_use_album_blur", currentHomeUseAlbumBlur)
+                    .putBoolean("lockscreen_only_mode", currentLockscreenOnly)
+                    .apply()
+                isPreviewHomeMode = true
+                showDestination(selected)
+                refreshLivePreview()
+                notifySettingsChanged()
+            })
+            val help = if (directArt) R.string.home_original_hint else R.string.home_choice_hint
+            homeChoicePanel.addView(createCardDescription(getString(help)))
+            showDestination(mode)
+        }
+
+        var refreshSearch: () -> Unit = {}
         val originalRow = createSwitchRow(
             title = getString(R.string.direct_art_title),
             desc = getString(R.string.direct_art_desc),
             initialChecked = directArt
         ) { checked ->
             directArt = checked
+            updateHomeChoices()
             prefs.edit().putBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, checked).apply()
             effects.visibility = if (checked) View.GONE else View.VISIBLE
             backgroundControls.visibility = if (checked) View.VISIBLE else View.GONE
             refreshLivePreview()
             notifySettingsChanged()
         }
-        tabAppearanceContainer.addView(createCardLayout().apply {
+        artworkTool.addView(createCardLayout().apply {
             addView(originalRow.container)
             addView(backgroundControls)
         })
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(createCardLayout().apply {
+        artworkTool.addView(createSpacer(10))
+        artworkTool.addView(createCardLayout().apply {
             addView(createSectionLabel(getString(R.string.cover_resolution)))
             addView(coverChoices(CoverSettings.limits.map { if (it == CoverSettings.MAX) getString(R.string.cover_max) else "$it px" },
                 CoverSettings.limits.indexOf(CoverSettings.limit(prefs))) { selected ->
                 prefs.edit().putInt(CoverSettings.LIMIT, CoverSettings.limits[selected]).apply()
+                refreshSearch()
                 notifySettingsChanged()
             })
             addView(createSpacer(6))
@@ -1816,8 +1560,8 @@ class MainActivity : AppCompatActivity() {
             playerImageSize = createCardDescription("").apply { visibility = View.GONE }
             addView(playerImageSize)
         })
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(effects)
+        artworkTool.addView(createSpacer(10))
+        artworkTool.addView(effects)
         effects.addView(presetsCard)
         effects.addView(createSpacer(10))
         effects.addView(lockOffsetCard.container)
@@ -1846,7 +1590,7 @@ class MainActivity : AppCompatActivity() {
         effects.addView(btnResetOffset)
 
         // =========================================================================
-        // ABA 2: COMPORTAMENTO (PAPÉIS DE PAREDE + TELA INICIAL + REDE & PLAYERS)
+        // Standby and Home screens
         // =========================================================================
         val wallpapersCard = createCardLayout()
         wallpapersCard.addView(createSectionLabel(getString(R.string.section_wallpapers_title)))
@@ -1922,7 +1666,7 @@ class MainActivity : AppCompatActivity() {
         val pauseDelayTitleTv = TextView(this).apply {
             text = getString(R.string.pause_delay_title)
             setTextColor(palette.accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         }
@@ -1938,6 +1682,7 @@ class MainActivity : AppCompatActivity() {
         fun styleDelayButtons(selectedSec: Int) {
             for ((sec, tv) in delayButtons) {
                 val isSelected = (sec == selectedSec)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -1952,7 +1697,7 @@ class MainActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = label
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(dp(6), dp(8), dp(6), dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx < delayOptions.lastIndex) marginEnd = dp(6)
@@ -1993,51 +1738,6 @@ class MainActivity : AppCompatActivity() {
             notifySettingsChanged()
         }
 
-        var lockscreenOnlyRowRef: SwitchRow? = null
-        var homeUseBlurRowRef: SwitchRow? = null
-
-        val homeUseBlurRow = createSwitchRow(
-            title = getString(R.string.chk_home_blur_title),
-            desc = getString(R.string.chk_home_blur_desc),
-            initialChecked = currentHomeUseAlbumBlur
-        ) { newState ->
-            currentHomeUseAlbumBlur = newState
-            val editor = prefs.edit().putBoolean("home_use_album_blur", newState)
-            if (newState) {
-                currentLockscreenOnly = false
-                editor.putBoolean("lockscreen_only_mode", false)
-                lockscreenOnlyRowRef?.switchView?.setChecked(false, animate = true)
-                homePhotoContainer?.visibility = View.GONE
-            }
-            editor.apply()
-            homeBlurPhotoContainer?.visibility = if (newState) View.VISIBLE else View.GONE
-            updateHomeControlsVisibility()
-            refreshLivePreview()
-            notifySettingsChanged()
-        }
-        homeUseBlurRowRef = homeUseBlurRow
-
-        val lockscreenOnlyRow = createSwitchRow(
-            title = getString(R.string.chk_lockscreen_only_title),
-            desc = getString(R.string.chk_lockscreen_only_desc),
-            initialChecked = currentLockscreenOnly
-        ) { newState ->
-            currentLockscreenOnly = newState
-            val editor = prefs.edit().putBoolean("lockscreen_only_mode", newState)
-            if (newState) {
-                currentHomeUseAlbumBlur = false
-                editor.putBoolean("home_use_album_blur", false)
-                homeUseBlurRowRef?.switchView?.setChecked(false, animate = true)
-                homeBlurPhotoContainer?.visibility = View.GONE
-            }
-            editor.apply()
-            homePhotoContainer?.visibility = if (newState) View.VISIBLE else View.GONE
-            updateHomeControlsVisibility()
-            refreshLivePreview()
-            notifySettingsChanged()
-        }
-        lockscreenOnlyRowRef = lockscreenOnlyRow
-
         homeBlurPhotoContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -2058,7 +1758,7 @@ class MainActivity : AppCompatActivity() {
         val homeBlurStyleTitleTv = TextView(this).apply {
             text = getString(R.string.home_blur_style_title)
             setTextColor(palette.accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(dp(2), 0, 0, dp(8))
         }
@@ -2077,6 +1777,7 @@ class MainActivity : AppCompatActivity() {
         fun styleHomeBlurStyleButtons(fluidSelected: Boolean) {
             for ((isFluidOpt, tv) in homeBlurStyleButtons) {
                 val isSelected = (isFluidOpt == fluidSelected)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -2091,7 +1792,7 @@ class MainActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = label
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx < homeBlurStyleOptions.lastIndex) marginEnd = dp(8)
@@ -2146,6 +1847,7 @@ class MainActivity : AppCompatActivity() {
         fun styleHomeBlurFluidSpeedButtons(selectedSpeed: Int) {
             for ((spd, tv) in fluidSpeedButtons) {
                 val isSelected = (spd == selectedSpeed)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -2251,7 +1953,7 @@ class MainActivity : AppCompatActivity() {
 
         homeBlurStatusText = TextView(this).apply {
             setTextColor(palette.bodyText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -2335,7 +2037,7 @@ class MainActivity : AppCompatActivity() {
 
         homeStatusText = TextView(this).apply {
             setTextColor(palette.bodyText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -2378,11 +2080,11 @@ class MainActivity : AppCompatActivity() {
         wallpapersCard.addView(createThinDivider())
         wallpapersCard.addView(pauseCoverOnMusicPauseRow.container)
         wallpapersCard.addView(createThinDivider())
-        wallpapersCard.addView(homeUseBlurRow.container)
+        wallpapersCard.addView(createSectionLabel(getString(R.string.home_photo_section_title)))
+        wallpapersCard.addView(homeChoicePanel)
         wallpapersCard.addView(homeBlurPhotoContainer)
-        wallpapersCard.addView(createThinDivider())
-        wallpapersCard.addView(lockscreenOnlyRow.container)
         wallpapersCard.addView(homePhotoContainer)
+        updateHomeChoices()
 
         // Card: Reprodução & Rede
         val playbackCard = createCardLayout()
@@ -2427,6 +2129,7 @@ class MainActivity : AppCompatActivity() {
         fun applySearchModeUI(selectedMode: Int) {
             for ((mode, tv) in searchModeButtons) {
                 val isSelected = (mode == selectedMode)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -2440,7 +2143,8 @@ class MainActivity : AppCompatActivity() {
                 2 -> getString(R.string.search_mode_desc_offline)
                 else -> getString(R.string.search_mode_desc_online)
             }
-            val wifiVis = if (selectedMode == 2) View.GONE else View.VISIBLE
+            updateLimitMessage()
+            val wifiVis = if (selectedMode == 2 || CoverSettings.limit(prefs) == CoverSettings.MAX) View.GONE else View.VISIBLE
             wifiOnlyDivider.visibility = wifiVis
             wifiOnlyRow.container.visibility = wifiVis
         }
@@ -2456,7 +2160,7 @@ class MainActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = label
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(dp(8), dp(9), dp(8), dp(9))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx < searchModeOptions.lastIndex) marginEnd = dp(8)
@@ -2479,7 +2183,9 @@ class MainActivity : AppCompatActivity() {
             searchModeButtons.add(Pair(mode, pill))
             searchModePillsRow.addView(pill)
         }
-        applySearchModeUI(currentSearchMode)
+        limitMessage = createCardDescription(getString(R.string.still_only))
+        refreshSearch = { applySearchModeUI(currentSearchMode) }
+        refreshSearch()
 
         val batterySaverRow = createSwitchRow(
             title = getString(R.string.chk_battery_saver_title),
@@ -2509,23 +2215,33 @@ class MainActivity : AppCompatActivity() {
         playbackCard.addView(searchModeTitleTv)
         playbackCard.addView(searchModePillsRow)
         playbackCard.addView(searchModeDescTv)
+        playbackCard.addView(limitMessage)
         playbackCard.addView(wifiOnlyDivider)
         playbackCard.addView(wifiOnlyRow.container)
         playbackCard.addView(createThinDivider())
         playbackCard.addView(batterySaverRow.container)
         playbackCard.addView(createSpacer(10))
-        playbackCard.addView(playerMode.container)
-        playbackCard.addView(btnPlayerSelection)
+        emptyPlayers = createCardDescription(getString(R.string.player_empty)).apply {
+            setTextColor(palette.badgeMissing)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val players = createCardLayout().apply {
+            addView(playerMode.container)
+            addView(btnPlayerSelection)
+            addView(emptyPlayers)
+        }
 
-        tabBehaviorContainer.addView(wallpapersCard)
-        tabBehaviorContainer.addView(createSpacer(10))
-        tabBehaviorContainer.addView(playbackCard)
-
-        // =========================================================================
-        // ABA 3: SISTEMA (PERMISSÃO + PIXEL + NOTIFICAÇÕES + CACHE + BACKUP + DIAGNÓSTICO)
-        // =========================================================================
+        // System and setup share permission and player controls.
+        val access = createCardLayout()
         val systemCard = createCardLayout()
-        systemCard.addView(createSectionLabel(getString(R.string.card_perm_title)))
+        systemCard.addView(createSwitchRow(
+            getString(R.string.editor_motion), getString(R.string.editor_motion_hint),
+            prefs.getBoolean(EditorPolicy.REDUCE_MOTION, false)
+        ) { checked ->
+            prefs.edit().putBoolean(EditorPolicy.REDUCE_MOTION, checked).apply()
+            previewStage.invalidate()
+            notifySettingsChanged()
+        }.container)
 
         val permDesc = createCardDescription(getString(R.string.card_perm_desc))
 
@@ -2550,7 +2266,7 @@ class MainActivity : AppCompatActivity() {
             text = getString(R.string.btn_restricted_help)
             isAllCaps = false
             setTextColor(palette.warnText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             background = GradientDrawable().apply {
                 setColor(palette.warnBg)
                 cornerRadius = dp(12).toFloat()
@@ -2562,27 +2278,30 @@ class MainActivity : AppCompatActivity() {
 
         btnClearCache = createSecondaryButton(getString(R.string.btn_clear_cache, "0.0 MB")).apply {
             setOnClickListener {
-                thread {
-                    try {
-                        File(cacheDir, "artwork_cache").deleteRecursively()
-                    } catch (_: Throwable) {}
-                    runOnUiThread {
-                        sendBroadcast(Intent("com.lucasvinicius.musicwallpaper2.ACTION_CLEAR_CACHE").apply {
-                            setPackage(packageName)
-                        })
-                        updateCacheSizeUI()
-                        localPreview.refresh()
-                        Toast.makeText(this@MainActivity, getString(R.string.toast_cache_cleared), Toast.LENGTH_SHORT).show()
+                confirm(R.string.confirm_cache) {
+                    isEnabled = false
+                    thread {
+                        val cleared = runCatching { File(cacheDir, "artwork_cache").deleteRecursively() }.getOrDefault(false)
+                        runOnUiThread {
+                            sendBroadcast(Intent("com.lucasvinicius.musicwallpaper2.ACTION_CLEAR_CACHE").apply {
+                                setPackage(packageName)
+                            })
+                            updateCacheSizeUI()
+                            localPreview.refresh()
+                            isEnabled = true
+                            val message = if (cleared) R.string.toast_cache_cleared else R.string.toast_error_generic
+                            Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             }
         }
 
-        systemCard.addView(permDesc)
-        systemCard.addView(permStatusBadge)
-        systemCard.addView(btnPermission)
-        systemCard.addView(restrictedHelpSpacer)
-        systemCard.addView(btnRestrictedHelp)
+        access.addView(permDesc)
+        access.addView(permStatusBadge)
+        access.addView(btnPermission)
+        access.addView(restrictedHelpSpacer)
+        access.addView(btnRestrictedHelp)
 
         if (isGooglePixel7OrNewer()) {
             val pixelColorsRow = createSwitchRow(
@@ -2608,7 +2327,7 @@ class MainActivity : AppCompatActivity() {
         val cacheLimitDescTv = TextView(this).apply {
             text = getString(R.string.cache_limit_desc)
             setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(dp(2), 0, dp(2), dp(8))
         }
 
@@ -2627,6 +2346,7 @@ class MainActivity : AppCompatActivity() {
         fun styleCacheLimitButtons(selectedMb: Int) {
             for ((mb, tv) in cacheLimitButtons) {
                 val isSelected = (mb == selectedMb)
+                tv.isSelected = isSelected
                 tv.setTextColor(if (isSelected) palette.accentOnPrimary else palette.bodyText)
                 tv.typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 tv.background = GradientDrawable().apply {
@@ -2641,7 +2361,7 @@ class MainActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = label
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx < cacheLimitOptions.lastIndex) marginEnd = dp(8)
@@ -2734,6 +2454,7 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dp(10)
             }
             setOnClickListener {
+                localPreview.refresh()
                 sendBroadcast(Intent(BlurVideoWallpaperService.ACTION_RELOAD_CURRENT_TRACK).apply {
                     setPackage(packageName)
                 })
@@ -2745,25 +2466,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        tabSystemContainer.addView(systemCard)
-        tabSystemContainer.addView(createSpacer(10))
-        tabSystemContainer.addView(backupCard)
-        tabSystemContainer.addView(createSpacer(10))
-        tabSystemContainer.addView(btnReloadCurrentTrack)
+        systemTool.addView(systemCard)
+        systemTool.addView(createSpacer(10))
+        systemTool.addView(backupCard)
+        systemTool.addView(createSpacer(10))
+        systemTool.addView(btnReloadCurrentTrack)
 
         // =========================================================================
-        // MONTAGEM FINAL DA HIERARQUIA
-        // =========================================================================
-        scrollInnerLayout.addView(tabAppearanceContainer)
-        scrollInnerLayout.addView(tabBehaviorContainer)
-        scrollInnerLayout.addView(tabSystemContainer)
-        contentScrollView.addView(scrollInnerLayout)
-
-        mainRoot.addView(fixedTopContainer)
-        mainRoot.addView(contentScrollView)
-        setContentView(mainRoot)
-
-        applyActiveTab(activeTabIndex)
+        val panels = listOf(artworkTool, wallpapersCard, playbackCard, systemTool)
+        (panels + listOf(players, access)).forEach { prepareControls(it) }
+        workspace = EditorWorkspace(
+            this, palette, previewStage, screenChoices, panels, players, access,
+            createGearDrawable(dp(24), palette.primaryText), { showSettingsMenuDialog(currentThemeMode) },
+            ::openLiveWallpaperPicker, isLiveWallpaperActive(), savedInstanceState
+        )
+        savedInstanceState?.getString("crop_uri")?.let { uri ->
+            @Suppress("DEPRECATION")
+            showCropDialogForUri(Uri.parse(uri), savedInstanceState.getString("crop_name") ?: return@let,
+                savedInstanceState.getParcelable("crop_area"))
+        }
         refreshLivePreview()
         updatePhotoStatusUI()
         updatePermissionStatusUI()
@@ -2820,17 +2541,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateServiceStatusUI() {
-        val permGranted = isNotificationListenerEnabled()
-        val wallpaperActive = isLiveWallpaperActive()
+        val policy = PlayerPolicy.read(getSharedPreferences("wallpaper_prefs", MODE_PRIVATE))
+        val blocked = policy.allowOnly && policy.packages.isEmpty()
+        emptyPlayers?.visibility = if (blocked) View.VISIBLE else View.GONE
+        workspace?.update(isLiveWallpaperActive(), isNotificationListenerEnabled(), blocked)
+    }
 
-        val (dotColor, labelText) = when {
-            !permGranted -> Pair(palette.badgeMissing, getString(R.string.service_status_perm_needed))
-            wallpaperActive -> Pair(palette.badgeOk, getString(R.string.service_status_active))
-            else -> Pair(palette.badgeWarn, getString(R.string.service_status_inactive))
-        }
-
-        (serviceStatusDot?.background as? GradientDrawable)?.setColor(dotColor)
-        serviceStatusText?.text = labelText
+    private fun updateLimitMessage() {
+        val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
+        limitMessage?.visibility = if (ArtworkPolicy.mode(prefs) != ArtworkPolicy.OFFLINE &&
+            CoverSettings.limit(prefs) == CoverSettings.MAX) View.VISIBLE else View.GONE
     }
 
     private fun showSettingsMenuDialog(currentThemeMode: Int) {
@@ -2852,7 +2572,7 @@ class MainActivity : AppCompatActivity() {
         val themeLabel = TextView(this).apply {
             text = getString(R.string.theme_selector_title)
             setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         }
@@ -2881,7 +2601,8 @@ class MainActivity : AppCompatActivity() {
             val pill = TextView(this).apply {
                 text = label
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                this.isSelected = isSelected
                 setTextColor(if (isSelected) palette.accentOnPrimary else palette.secondaryText)
                 typeface = if (isSelected) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
                 setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -2911,13 +2632,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         container.addView(titleTv)
+        container.addView(createCardDescription(getInstalledVersionName()))
+        container.addView(createSpacer(12))
         container.addView(themeLabel)
+        prepareControls(themeBar)
         container.addView(themeBar)
         container.addView(createSpacer(14))
         container.addView(btnFaq)
 
         val dialog = AlertDialog.Builder(this)
-            .setView(container)
+            .setView(ScrollView(this).apply { addView(container) })
             .setPositiveButton(getString(R.string.btn_done)) { d, _ -> d.dismiss() }
             .create()
         dialogRef[0] = dialog
@@ -2925,13 +2649,32 @@ class MainActivity : AppCompatActivity() {
         styleThemeDialog(dialog)
     }
 
-    private fun loadLocalPreview(cover: Bitmap?) {
+    private fun loadLocalPreview(playerCover: Bitmap?) {
+        currentCover = playerCover
+        val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
+        val home = if (!isPreviewHomeMode) HomeMode.ARTWORK else HomeMode.resolve(
+            prefs.getBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true),
+            prefs.getBoolean("lockscreen_only_mode", false), prefs.getBoolean("home_use_album_blur", false)
+        )
+        val live = playerCover?.takeUnless { it.isRecycled || home == HomeMode.CUSTOM }
         playerImageSize?.apply {
-            visibility = if (cover == null) View.GONE else View.VISIBLE
-            text = if (cover == null) "" else getString(R.string.player_art_size, cover.width, cover.height)
+            visibility = if (live == null) View.GONE else View.VISIBLE
+            text = if (live == null) "" else getString(R.string.player_art_size, live.width, live.height)
         }
         val generation = ++previewGeneration
+        val showStandby = home == HomeMode.CUSTOM || (previewStandby ?: (live == null))
         thread {
+            if (previewGeneration != generation) return@thread
+            val file = standbyPreviewFile(home)
+            val standby = if (showStandby && file != null) decodeSmallThumbnail(file, 960) else null
+            val cover = standby ?: live ?: SampleArtwork.sleeve
+            val source = when {
+                standby == null && home == HomeMode.CUSTOM -> R.string.preview_custom_empty
+                standby == null && live != null -> R.string.editor_live
+                standby == null -> R.string.editor_example
+                file?.name?.contains("video") == true -> R.string.editor_video
+                else -> R.string.editor_standby
+            }
             var sharpBmp: Bitmap? = null
             var softBlurBmp: Bitmap? = null
             var heavyBlurBmp: Bitmap? = null
@@ -2942,10 +2685,9 @@ class MainActivity : AppCompatActivity() {
             var dominantColor: Int? = null
             var topMatteTintColor: Int? = null
             var bottomMatteTintColor: Int? = null
-            var homePhotoBmp: Bitmap? = null
 
             try {
-                if (cover != null && !cover.isRecycled) {
+                if (!cover.isRecycled) {
                     val scale = min(1f, 480f / max(cover.width, cover.height))
                     val resized = Bitmap.createScaledBitmap(cover, max(1, (cover.width * scale).toInt()), max(1, (cover.height * scale).toInt()), true)
                     sharpBmp = resized.copy(Bitmap.Config.ARGB_8888, false)
@@ -2965,37 +2707,13 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (_: Throwable) {}
 
-            try {
-                val prefsPreview = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-                val isHomeVideo = prefsPreview.getBoolean(BlurVideoWallpaperService.KEY_HOME_WALLPAPER_IS_VIDEO, false)
-                val isStandbyVideo = prefsPreview.getBoolean(BlurVideoWallpaperService.KEY_DEFAULT_WALLPAPER_IS_VIDEO, false)
-                val homeVideoThumbFile = File(filesDir, BlurVideoWallpaperService.HOME_WALLPAPER_VIDEO_THUMB_NAME)
-                val videoThumbFile = File(filesDir, BlurVideoWallpaperService.DEFAULT_WALLPAPER_VIDEO_THUMB_NAME)
-                val homeFile = (if (isHomeVideo) homeVideoThumbFile.takeIf { it.exists() } else null)
-                    ?: File(filesDir, "home_wallpaper.png").takeIf { it.exists() }
-                    ?: (if (isStandbyVideo) videoThumbFile.takeIf { it.exists() } else null)
-                    ?: File(filesDir, "default_wallpaper.png").takeIf { it.exists() }
-                    ?: File(filesDir, "default_wallpaper.jpg").takeIf { it.exists() }
-                    ?: videoThumbFile.takeIf { it.exists() }
-
-                if (homeFile != null) {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(homeFile.absolutePath, bounds)
-                    var sample = 1
-                    val maxDim = max(bounds.outWidth, bounds.outHeight)
-                    while (maxDim / sample > 360) {
-                        sample *= 2
-                    }
-                    val opts = BitmapFactory.Options().apply {
-                        inSampleSize = sample
-                        inPreferredConfig = Bitmap.Config.ARGB_8888
-                    }
-                    homePhotoBmp = BitmapFactory.decodeFile(homeFile.absolutePath, opts)
-                }
-            } catch (_: Throwable) {}
-
             runOnUiThread {
                 if (generation == previewGeneration && !isFinishing && !isDestroyed) {
+                    val canSwitch = file != null && home != HomeMode.CUSTOM
+                    workspace?.describe(source, isPreviewHomeMode, canSwitch, standby != null) {
+                        previewStandby = standby == null
+                        loadLocalPreview(currentCover)
+                    }
                     livePreviewStage?.setArtwork(
                         sharpBmp,
                         softBlurBmp,
@@ -3007,7 +2725,7 @@ class MainActivity : AppCompatActivity() {
                         dominantColor,
                         topMatteTintColor,
                         bottomMatteTintColor,
-                        homePhotoBmp
+                        standby
                     )
                 }
             }
@@ -3251,19 +2969,6 @@ class MainActivity : AppCompatActivity() {
         canvas.restore()
     }
 
-    private inner class GearIconView(context: Context, private val iconColor: Int) : View(context) {
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val availW = (width - paddingLeft - paddingRight).toFloat()
-            val availH = (height - paddingTop - paddingBottom).toFloat()
-            val size = min(availW, availH)
-            if (size <= 0f) return
-            val offsetX = paddingLeft + (availW - size) * 0.5f
-            val offsetY = paddingTop + (availH - size) * 0.5f
-            drawMaterialSettingsIcon(canvas, offsetX, offsetY, size, iconColor)
-        }
-    }
-
     private class M3SwitchView(
         context: Context,
         private val trackOnColor: Int,
@@ -3293,7 +2998,7 @@ class MainActivity : AppCompatActivity() {
             checked = isChecked
             animator?.cancel()
             val target = if (isChecked) 1f else 0f
-            if (animate) {
+            if (animate && motionAllowed()) {
                 animator = ValueAnimator.ofFloat(animProgress, target).apply {
                     duration = 180L
                     interpolator = DecelerateInterpolator()
@@ -3390,7 +3095,7 @@ class MainActivity : AppCompatActivity() {
         private var dominantAlbumColor: Int? = null
         private var topMatteTintColor: Int? = null
         private var bottomMatteTintColor: Int? = null
-        private var customHomeBitmap: Bitmap? = null
+        private var standbyBitmap: Bitmap? = null
 
         private val stageClipPath = Path()
         private val phoneClipPath = Path()
@@ -3476,7 +3181,7 @@ class MainActivity : AppCompatActivity() {
             dominantColor: Int?,
             topMatteTint: Int?,
             bottomMatteTint: Int?,
-            homePhoto: Bitmap?
+            standby: Bitmap?
         ) {
             sharpCoverBitmap = sharp
             softBlurredCoverBitmap = softBlurred
@@ -3488,13 +3193,14 @@ class MainActivity : AppCompatActivity() {
             dominantAlbumColor = dominantColor
             topMatteTintColor = topMatteTint
             bottomMatteTintColor = bottomMatteTint
-            customHomeBitmap = homePhoto
+            standbyBitmap = standby
             invalidate()
         }
 
         private var directArt = true
         private var coverBackground = CoverSettings.DRIFT
         private val power = context.getSystemService(android.os.PowerManager::class.java)
+        private val settings = context.getSharedPreferences("wallpaper_prefs", Context.MODE_PRIVATE)
 
         fun updateParams(
             directArt: Boolean,
@@ -3729,8 +3435,11 @@ class MainActivity : AppCompatActivity() {
             }
 
             // 2. Frame central do smartphone
-            val phoneH = h - 18f * density
-            val phoneW = phoneH * 0.475f
+            val metrics = resources.displayMetrics
+            val aspect = min(metrics.widthPixels, metrics.heightPixels).toFloat() /
+                max(metrics.widthPixels, metrics.heightPixels)
+            val phoneH = min(h - 28f * density, (w - 32f * density) / aspect).coerceAtLeast(1f)
+            val phoneW = phoneH * aspect
             val phoneL = (w - phoneW) * 0.5f
             val phoneT = (h - phoneH) * 0.5f
             phoneRect.set(phoneL, phoneT, phoneL + phoneW, phoneT + phoneH)
@@ -3772,13 +3481,21 @@ class MainActivity : AppCompatActivity() {
             val realSharp = sharpCoverBitmap
             val realBlur = blurredCoverBitmap
 
+            standbyBitmap?.let {
+                bitmapPaint.alpha = 255
+                bitmapPaint.colorFilter = null
+                drawBitmapCenterCrop(canvas, it, rect, bitmapPaint)
+                return
+            }
+
             if (directArt && !(isHomePreview && lockscreenOnlyMode)) {
                 canvas.drawColor(Color.BLACK)
                 if (realSharp != null && !realSharp.isRecycled) {
                     if (coverBackground != CoverSettings.BLACK && realBlur != null && !realBlur.isRecycled) {
                         canvas.save()
                         if (coverBackground == CoverSettings.DRIFT && isShown && hasWindowFocus() &&
-                            power?.isPowerSaveMode != true && ValueAnimator.areAnimatorsEnabled()
+                            (power?.isPowerSaveMode != true || !settings.getBoolean("pause_on_battery_saver", true)) &&
+                            motionAllowed()
                         ) {
                             val t = android.os.SystemClock.uptimeMillis() / 1000.0
                             val zoom = 1f / (0.80f + 0.025f * kotlin.math.sin(t * 0.23).toFloat())
@@ -3887,20 +3604,7 @@ class MainActivity : AppCompatActivity() {
 
             // Caso 2: Prévia da Tela Inicial com Foto Fixa ("Apenas Tela de Bloqueio")
             if (isHomePreview && lockscreenOnlyMode) {
-                val homeBmp = customHomeBitmap
-                if (homeBmp != null && !homeBmp.isRecycled) {
-                    bitmapPaint.alpha = 255
-                    bitmapPaint.colorFilter = null
-                    drawBitmapCenterCrop(canvas, homeBmp, rect, bitmapPaint)
-                } else {
-                    fillPaint.shader = LinearGradient(
-                        px, py, px, py + ph,
-                        intArrayOf(Color.parseColor("#2A3A4F"), Color.parseColor("#1A222E")),
-                        null, Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(rect, fillPaint)
-                    fillPaint.shader = null
-                }
+                canvas.drawColor(Color.rgb(13, 13, 20))
                 drawSimulatedHomeIcons(canvas, rect, density)
                 drawPhoneChrome(canvas, rect, density, showClock = false)
                 return
@@ -4252,7 +3956,7 @@ class MainActivity : AppCompatActivity() {
         val titleTv = TextView(this).apply {
             text = title
             setTextColor(palette.primaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         titleCol.addView(titleTv)
@@ -4261,7 +3965,7 @@ class MainActivity : AppCompatActivity() {
             val subtitleTv = TextView(this).apply {
                 text = subtitle
                 setTextColor(palette.secondaryText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(0, dp(1), 0, 0)
             }
             titleCol.addView(subtitleTv)
@@ -4279,6 +3983,10 @@ class MainActivity : AppCompatActivity() {
         headerRow.addView(valueTv)
 
         val seekBar = SeekBar(this).apply {
+            contentDescription = title
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            ViewCompat.setStateDescription(this, valueTv.text)
             this.max = (max - min).coerceAtLeast(1)
             this.progress = (clampedInit - min).coerceIn(0, this.max)
             splitTrack = false
@@ -4294,6 +4002,8 @@ class MainActivity : AppCompatActivity() {
                 override fun onProgressChanged(sb: SeekBar?, prog: Int, fromUser: Boolean) {
                     val actual = min + prog
                     valueTv.text = "${actual}%"
+                    ViewCompat.setStateDescription(this@apply, valueTv.text)
+                    if (fromUser) onTouchStart?.invoke()
                     onValueChanged(actual, fromUser)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {
@@ -4362,7 +4072,7 @@ class MainActivity : AppCompatActivity() {
         val descTv = TextView(this).apply {
             text = desc
             setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(0, dp(2), 0, 0)
         }
 
@@ -4383,6 +4093,7 @@ class MainActivity : AppCompatActivity() {
 
         row.addView(textCol)
         row.addView(sw)
+        row.accessibleToggle(title + ". " + desc, "android.widget.Switch") { sw.isChecked() }
 
         row.setOnClickListener {
             val newState = !sw.isChecked()
@@ -4396,8 +4107,9 @@ class MainActivity : AppCompatActivity() {
     private fun createSectionLabel(label: String): TextView {
         return TextView(this).apply {
             text = label
-            setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            isAccessibilityHeading = true
+            setTextColor(palette.primaryText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setPadding(dp(2), 0, 0, dp(6))
         }
@@ -4675,15 +4387,12 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     prefs.getBoolean("home_use_album_blur", false)
                 }
-                var importedLockOnly = if (json.has("lockscreen_only_mode")) {
+                val importedLockOnly = if (json.has("lockscreen_only_mode")) {
                     json.optBoolean("lockscreen_only_mode", false)
                 } else {
                     prefs.getBoolean("lockscreen_only_mode", false)
                 }
-                if (importedHomeBlur && importedLockOnly) {
-                    importedLockOnly = false
-                }
-                editor.putBoolean("home_use_album_blur", importedHomeBlur)
+                editor.putBoolean("home_use_album_blur", importedHomeBlur && !importedLockOnly)
                 editor.putBoolean("lockscreen_only_mode", importedLockOnly)
 
                 if (json.has("wifi_only_animated")) {
@@ -4770,7 +4479,7 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(440)
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
 
@@ -4792,7 +4501,7 @@ class MainActivity : AppCompatActivity() {
             val qTv = TextView(this).apply {
                 text = question
                 setTextColor(palette.accent)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setPadding(0, 0, 0, dp(6))
             }
@@ -4800,7 +4509,7 @@ class MainActivity : AppCompatActivity() {
             val aTv = TextView(this).apply {
                 text = answer
                 setTextColor(palette.bodyText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setLineSpacing(dp(2).toFloat(), 1.12f)
                 setTextIsSelectable(true)
             }
@@ -4815,7 +4524,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         scroll.addView(listContainer)
-        outerContainer.addView(titleTv)
+        listContainer.addView(titleTv, 0)
         outerContainer.addView(scroll)
 
         val dialog = AlertDialog.Builder(this)
@@ -4842,6 +4551,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         try {
             val filter = IntentFilter("com.lucasvinicius.musicwallpaper2.ACTION_ARTWORK_CHANGED")
+            filter.addAction("com.lucasvinicius.musicwallpaper2.ACTION_DEFAULT_WALLPAPER_UPDATED")
             ContextCompat.registerReceiver(this, artworkReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Throwable) {}
 
@@ -4857,6 +4567,15 @@ class MainActivity : AppCompatActivity() {
         try {
             unregisterReceiver(artworkReceiver)
         } catch (_: Throwable) {}
+    }
+
+    private fun confirm(message: Int, action: () -> Unit) {
+        val dialog = AlertDialog.Builder(this)
+            .setMessage(message)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> action() }
+            .show()
+        styleThemeDialog(dialog)
     }
 
     private fun showRestrictedSettingsHelpDialog() {
@@ -4884,7 +4603,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(msgTv)
 
         val dialog = AlertDialog.Builder(this)
-            .setView(container)
+            .setView(ScrollView(this).apply { addView(container) })
             .setNegativeButton(getString(R.string.btn_done), null)
             .setPositiveButton(getString(R.string.btn_open_app_info)) { _, _ ->
                 try {
@@ -4903,6 +4622,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun styleThemeDialog(dialog: AlertDialog) {
+        dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(palette.primaryText)
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
             setColor(palette.cardBg)
             cornerRadius = dp(22).toFloat()
@@ -4926,23 +4646,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showCropDialogForUri(uri: Uri, targetFileName: String) {
+    private fun showCropDialogForUri(uri: Uri, targetFileName: String, area: RectF? = null) {
+        pendingCrop = uri to targetFileName
         thread {
             val previewBitmap = loadHighResBitmapCorrectOrientation(uri, maxAllowedDim = 4096)
             if (previewBitmap == null) {
                 runOnUiThread {
+                    pendingCrop = null
                     Toast.makeText(this, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
                 }
                 return@thread
             }
 
             runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
                 val realMetrics = DisplayMetrics()
                 @Suppress("DEPRECATION")
                 windowManager.defaultDisplay.getRealMetrics(realMetrics)
-                val screenW = realMetrics.widthPixels.coerceAtLeast(1080)
-                val screenH = realMetrics.heightPixels.coerceAtLeast(2400)
-                val screenAspect = screenW.toFloat() / screenH.toFloat()
+                val screenAspect = realMetrics.widthPixels.toFloat() / realMetrics.heightPixels.coerceAtLeast(1)
+                val availableHeight = window.decorView.height
+                val availableWidth = window.decorView.width
 
                 val container = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -4968,35 +4691,59 @@ class MainActivity : AppCompatActivity() {
                     setPadding(0, 0, 0, dp(12))
                 }
 
-                val maxCropHeightPx = (screenH * 0.56f).toInt()
-                val maxCropWidthPx = (screenW * 0.78f).toInt()
-                var cropViewW = (maxCropHeightPx * screenAspect).toInt()
-                var cropViewH = maxCropHeightPx
-                if (cropViewW > maxCropWidthPx) {
-                    cropViewW = maxCropWidthPx
-                    cropViewH = (cropViewW / screenAspect).toInt()
+                val maxHeight = (availableHeight - dp(330)).coerceAtLeast((availableHeight * .36f).toInt())
+                val maxWidth = (availableWidth * .68f).toInt()
+                val cropHeight = min(maxHeight, (maxWidth / screenAspect).toInt()).coerceAtLeast(1)
+                val crop = InteractiveCropView(this, previewBitmap, palette.accent, area).apply {
+                    layoutParams = LinearLayout.LayoutParams((cropHeight * screenAspect).toInt(), cropHeight)
+                    contentDescription = getString(R.string.crop_reset)
+                    isFocusable = true
+                    isClickable = true
                 }
-
-                val cropView = InteractiveCropView(this, previewBitmap, palette.accent).apply {
-                    layoutParams = LinearLayout.LayoutParams(cropViewW, cropViewH)
-                }
+                cropView = crop
 
                 container.addView(dialogTitleTv)
                 container.addView(hintTv)
-                container.addView(cropView)
-
-                val dialog = AlertDialog.Builder(this)
-                    .setView(container)
-                    .setNegativeButton(getString(R.string.btn_cancel)) { d, _ ->
-                        d.dismiss()
+                container.addView(crop)
+                fun adjustments(items: List<Triple<String, Int, () -> Unit>>) {
+                    val row = LinearLayout(this).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(6), 0, 0)
                     }
-                    .setPositiveButton(getString(R.string.btn_save_crop)) { d, _ ->
-                        val normRect = cropView.getNormalizedCropRect()
-                        saveLosslessCroppedWallpaper(uri, previewBitmap, normRect, targetFileName)
-                        d.dismiss()
+                    for ((symbol, label, adjust) in items) {
+                        row.addView(createSecondaryButton(symbol).apply {
+                            contentDescription = getString(label)
+                            setPadding(0, 0, 0, 0)
+                            textSize = 20f
+                            setOnClickListener { adjust() }
+                        }, LinearLayout.LayoutParams(dp(50), dp(50)).apply {
+                            marginStart = dp(3)
+                            marginEnd = dp(3)
+                        })
+                    }
+                    container.addView(row)
+                }
+                adjustments(listOf(
+                    Triple("←", R.string.crop_left) { crop.adjust(-1, 0) },
+                    Triple("↑", R.string.crop_up) { crop.adjust(0, -1) },
+                    Triple("↓", R.string.crop_down) { crop.adjust(0, 1) },
+                    Triple("→", R.string.crop_right) { crop.adjust(1, 0) }
+                ))
+                adjustments(listOf(
+                    Triple("−", R.string.crop_out) { crop.adjust(0, 0, 1f / 1.15f) },
+                    Triple("+", R.string.crop_in) { crop.adjust(0, 0, 1.15f) }
+                ))
+                val dialog = AlertDialog.Builder(this)
+                    .setView(ScrollView(this).apply { addView(container) })
+                    .setNegativeButton(R.string.btn_cancel, null)
+                    .setPositiveButton(R.string.btn_save_crop) { _, _ ->
+                        saveLosslessCroppedWallpaper(uri, previewBitmap, crop.getNormalizedCropRect(), targetFileName)
                     }
                     .create()
-
+                dialog.setOnDismissListener {
+                    pendingCrop = null
+                    cropView = null
+                }
                 dialog.show()
                 styleThemeDialog(dialog)
             }
@@ -5006,7 +4753,8 @@ class MainActivity : AppCompatActivity() {
     private class InteractiveCropView(
         context: Context,
         private val bitmap: Bitmap,
-        borderColor: Int
+        borderColor: Int,
+        private val restoredArea: RectF?
     ) : View(context) {
 
         private val matrix = Matrix()
@@ -5028,6 +4776,10 @@ class MainActivity : AppCompatActivity() {
         private var transX = 0f
         private var transY = 0f
 
+        private val clickSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var possibleClick = false
         private var lastTouchX = 0f
         private var lastTouchY = 0f
         private var activePointerId = MotionEvent.INVALID_POINTER_ID
@@ -5054,12 +4806,23 @@ class MainActivity : AppCompatActivity() {
                 val scaleY = h.toFloat() / bitmap.height
                 minScale = max(scaleX, scaleY)
                 maxScale = minScale * 8f
-                currentScale = minScale
-
-                transX = (w - bitmap.width * currentScale) * 0.5f
-                transY = (h - bitmap.height * currentScale) * 0.5f
+                val area = restoredArea
+                currentScale = if (area == null) minScale else min(scaleX / area.width(),
+                    scaleY / area.height()).coerceIn(minScale, maxScale)
+                transX = w * .5f - bitmap.width * currentScale * (area?.centerX() ?: .5f)
+                transY = h * .5f - bitmap.height * currentScale * (area?.centerY() ?: .5f)
                 constrainTranslation()
             }
+        }
+
+        fun adjust(dx: Int, dy: Int, zoom: Float = 1f) {
+            val previous = currentScale
+            currentScale = (currentScale * zoom).coerceIn(minScale, maxScale)
+            val factor = currentScale / previous
+            transX = width / 2f + (transX - width / 2f) * factor + dx * width * .05f
+            transY = height / 2f + (transY - height / 2f) * factor + dy * height * .05f
+            constrainTranslation()
+            invalidate()
         }
 
         private fun constrainTranslation() {
@@ -5073,12 +4836,27 @@ class MainActivity : AppCompatActivity() {
             transY = if (scaledH <= height) (height - scaledH) * 0.5f else transY.coerceIn(minY, 0f)
         }
 
+        override fun performClick(): Boolean {
+            super.performClick()
+            currentScale = minScale
+            transX = (width - bitmap.width * currentScale) * .5f
+            transY = (height - bitmap.height * currentScale) * .5f
+            invalidate()
+            return true
+        }
+
         override fun onTouchEvent(event: MotionEvent): Boolean {
             parent?.requestDisallowInterceptTouchEvent(true)
+            if (event.pointerCount > 1 || abs(event.x - downX) > clickSlop || abs(event.y - downY) > clickSlop) {
+                possibleClick = false
+            }
             scaleDetector.onTouchEvent(event)
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    possibleClick = true
                     lastTouchX = event.x
                     lastTouchY = event.y
                     activePointerId = event.getPointerId(0)
@@ -5110,6 +4888,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     activePointerId = MotionEvent.INVALID_POINTER_ID
+                    if (possibleClick && event.actionMasked == MotionEvent.ACTION_UP &&
+                        event.eventTime - event.downTime < android.view.ViewConfiguration.getLongPressTimeout()) {
+                        performClick()
+                    }
+                    possibleClick = false
                 }
             }
             return true
@@ -5219,58 +5002,38 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val destFile = File(filesDir, targetFileName)
-                val tmpFile = File(filesDir, "$targetFileName.tmp")
-                FileOutputStream(tmpFile).use { out ->
-                    finalBitmapToSave.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    out.flush()
-                }
-                if (destFile.exists() && !tmpFile.renameTo(destFile)) {
-                    destFile.delete()
-                    tmpFile.renameTo(destFile)
-                } else if (!destFile.exists()) {
-                    tmpFile.renameTo(destFile)
-                }
-
-                when (targetFileName) {
-                    "default_wallpaper.png" -> {
-                        File(filesDir, "default_wallpaper.jpg").delete()
-                        File(filesDir, BlurVideoWallpaperService.DEFAULT_WALLPAPER_VIDEO_NAME).delete()
-                        File(filesDir, BlurVideoWallpaperService.DEFAULT_WALLPAPER_VIDEO_THUMB_NAME).delete()
-                        getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-                            .edit()
-                            .putBoolean(BlurVideoWallpaperService.KEY_DEFAULT_WALLPAPER_IS_VIDEO, false)
-                            .apply()
+                val tmpFile = File.createTempFile("image", ".tmp", filesDir)
+                try {
+                    FileOutputStream(tmpFile).use { out ->
+                        check(finalBitmapToSave.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        out.fd.sync()
                     }
-                    "home_wallpaper.png" -> {
-                        File(filesDir, BlurVideoWallpaperService.HOME_WALLPAPER_VIDEO_NAME).delete()
-                        File(filesDir, BlurVideoWallpaperService.HOME_WALLPAPER_VIDEO_THUMB_NAME).delete()
-                        getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-                            .edit()
-                            .putBoolean(BlurVideoWallpaperService.KEY_HOME_WALLPAPER_IS_VIDEO, false)
-                            .apply()
+                    val (key, videos) = when (targetFileName) {
+                        "default_wallpaper.png" -> BlurVideoWallpaperService.KEY_DEFAULT_WALLPAPER_IS_VIDEO to listOf(
+                            "default_wallpaper.jpg", BlurVideoWallpaperService.DEFAULT_WALLPAPER_VIDEO_NAME,
+                            BlurVideoWallpaperService.DEFAULT_WALLPAPER_VIDEO_THUMB_NAME)
+                        "home_wallpaper.png" -> BlurVideoWallpaperService.KEY_HOME_WALLPAPER_IS_VIDEO to listOf(
+                            BlurVideoWallpaperService.HOME_WALLPAPER_VIDEO_NAME,
+                            BlurVideoWallpaperService.HOME_WALLPAPER_VIDEO_THUMB_NAME)
+                        "home_blur_wallpaper.png" -> BlurVideoWallpaperService.KEY_HOME_BLUR_WALLPAPER_IS_VIDEO to listOf(
+                            BlurVideoWallpaperService.HOME_BLUR_WALLPAPER_VIDEO_NAME,
+                            BlurVideoWallpaperService.HOME_BLUR_WALLPAPER_VIDEO_THUMB_NAME)
+                        else -> error("Unknown destination")
                     }
-                    "home_blur_wallpaper.png" -> {
-                        File(filesDir, BlurVideoWallpaperService.HOME_BLUR_WALLPAPER_VIDEO_NAME).delete()
-                        File(filesDir, BlurVideoWallpaperService.HOME_BLUR_WALLPAPER_VIDEO_THUMB_NAME).delete()
-                        getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-                            .edit()
-                            .putBoolean(BlurVideoWallpaperService.KEY_HOME_BLUR_WALLPAPER_IS_VIDEO, false)
-                            .apply()
+                    MediaReplacement.publish(tmpFile to destFile, obsolete = videos.map { File(filesDir, it) }) {
+                        getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit().putBoolean(key, false).apply()
                     }
+                } finally {
+                    tmpFile.delete()
                 }
 
                 runOnUiThread {
-                    updatePhotoStatusUI()
-                    localPreview.refresh()
                     Toast.makeText(this, getString(R.string.toast_photo_saved), Toast.LENGTH_SHORT).show()
                     sendBroadcast(Intent("com.lucasvinicius.musicwallpaper2.ACTION_DEFAULT_WALLPAPER_UPDATED").apply {
                         setPackage(packageName)
                     })
                 }
             } catch (e: Throwable) {
-                try {
-                    File(filesDir, "$targetFileName.tmp").delete()
-                } catch (_: Throwable) {}
                 runOnUiThread {
                     Toast.makeText(this, "${getString(R.string.toast_error_generic)}: ${e.message}", Toast.LENGTH_LONG).show()
                 }
@@ -5308,9 +5071,10 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, getString(R.string.toast_video_processing), Toast.LENGTH_SHORT).show()
         thread {
             val destVideoFile = File(filesDir, targetVideoName)
-            val tmpVideoFile = File(filesDir, "$targetVideoName.tmp")
+            val token = java.util.UUID.randomUUID()
+            val tmpVideoFile = File(filesDir, "$targetVideoName.$token.tmp")
             val destThumbFile = File(filesDir, targetThumbName)
-            val tmpThumbFile = File(filesDir, "$targetThumbName.tmp")
+            val tmpThumbFile = File(filesDir, "$targetThumbName.$token.tmp")
 
             try {
                 // 1. Checagem rápida de tamanho antes de copiar (limite de 50 MB)
@@ -5344,7 +5108,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             out.write(buffer, 0, read)
                         }
-                        out.flush()
+                        out.fd.sync()
                     }
                 }
 
@@ -5395,37 +5159,15 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 FileOutputStream(tmpThumbFile).use { out ->
-                    thumbToSave.compress(Bitmap.CompressFormat.JPEG, 92, out)
-                    out.flush()
+                    check(thumbToSave.compress(Bitmap.CompressFormat.JPEG, 92, out))
+                    out.fd.sync()
                 }
-                if (destThumbFile.exists() && !tmpThumbFile.renameTo(destThumbFile)) {
-                    destThumbFile.delete()
-                    tmpThumbFile.renameTo(destThumbFile)
-                } else if (!destThumbFile.exists()) {
-                    tmpThumbFile.renameTo(destThumbFile)
+                MediaReplacement.publish(tmpThumbFile to destThumbFile, tmpVideoFile to destVideoFile,
+                    legacyPhotoNames.map { File(filesDir, it) }) {
+                    getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit().putBoolean(isVideoPrefKey, true).apply()
                 }
-
-                // 4. Promove o vídeo validado de forma atômica e ativa o modo vídeo
-                if (destVideoFile.exists() && !tmpVideoFile.renameTo(destVideoFile)) {
-                    destVideoFile.delete()
-                    tmpVideoFile.renameTo(destVideoFile)
-                } else if (!destVideoFile.exists()) {
-                    tmpVideoFile.renameTo(destVideoFile)
-                }
-
-                // Limpa a foto correspondente antiga para liberar espaço e manter o último escolhido ativo
-                for (oldPhoto in legacyPhotoNames) {
-                    File(filesDir, oldPhoto).delete()
-                }
-
-                getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putBoolean(isVideoPrefKey, true)
-                    .apply()
 
                 runOnUiThread {
-                    updatePhotoStatusUI()
-                    localPreview.refresh()
                     Toast.makeText(this, getString(R.string.toast_video_saved), Toast.LENGTH_SHORT).show()
                     sendBroadcast(Intent("com.lucasvinicius.musicwallpaper2.ACTION_DEFAULT_WALLPAPER_UPDATED").apply {
                         setPackage(packageName)
@@ -5473,15 +5215,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val noApps = createCardDescription(getString(R.string.no_apps)).apply { visibility = View.GONE }
         val listView = ListView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(380)).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
                 topMargin = dp(12)
             }
             dividerHeight = 0
         }
 
-        container.addView(titleTv)
+        val compact = resources.configuration.screenHeightDp < 480
+        // Keep the search field and Done visible even with enlarged text in landscape.
+        if (compact) {
+            container.setPadding(dp(12), dp(6), dp(12), 0)
+            searchBox.contentDescription = titleTv.text
+            searchBox.hint = titleTv.text
+        } else {
+            container.addView(titleTv)
+        }
         container.addView(searchBox)
+        container.addView(noApps)
         container.addView(listView)
 
         val dialog = AlertDialog.Builder(this)
@@ -5493,6 +5245,11 @@ class MainActivity : AppCompatActivity() {
 
         dialog.show()
         styleThemeDialog(dialog)
+        dialog.window?.apply {
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            setLayout(min(dp(540), (resources.displayMetrics.widthPixels * .96f).toInt()),
+                ViewGroup.LayoutParams.MATCH_PARENT)
+        }
 
         thread {
             val pm = packageManager
@@ -5562,6 +5319,8 @@ class MainActivity : AppCompatActivity() {
                         row.addView(iconView)
                         row.addView(textCol)
                         row.addView(checkBox)
+                        row.accessibleToggle(item.name + ", " + item.packageName, "android.widget.CheckBox") { checkBox.isChecked }
+
 
                         row.setOnClickListener {
                             val nowChecked = !checkBox.isChecked
@@ -5581,7 +5340,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                if (isFinishing || isDestroyed || !dialog.isShowing) return@runOnUiThread
                 listView.adapter = adapter
+                listView.emptyView = noApps
 
                 searchBox.addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -5599,6 +5360,11 @@ class MainActivity : AppCompatActivity() {
                     }
                     override fun afterTextChanged(s: Editable?) {}
                 })
+                if (searchBox.text.isNotEmpty()) {
+                    val query = searchBox.text.toString()
+                    searchBox.setText(query)
+                    searchBox.setSelection(query.length)
+                }
             }
         }
     }
@@ -5608,6 +5374,7 @@ class MainActivity : AppCompatActivity() {
         val policy = PlayerPolicy.read(prefs)
         val label = if (policy.allowOnly) R.string.allowed_count else R.string.btn_excluded_apps
         btnPlayerSelection?.text = getString(label, policy.packages.size)
+        updateServiceStatusUI()
     }
 
     private fun notifySettingsChanged() {
@@ -5647,21 +5414,44 @@ class MainActivity : AppCompatActivity() {
         restrictedHelpSpacer?.visibility = helpVisibility
     }
 
-    private fun coverChoices(labels: List<String>, initial: Int, choose: (Int) -> Unit): LinearLayout {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun select(index: Int) {
-            for (i in labels.indices) {
-                val option = row.getChildAt(i) as TextView
-                val active = i == index
-                option.isSelected = active
-                option.setTextColor(if (active) palette.accentOnPrimary else palette.bodyText)
-                option.background = GradientDrawable().apply {
-                    cornerRadius = dp(99).toFloat()
-                    setColor(if (active) palette.accent else palette.pillUnselectedBg)
-                    if (!active) setStroke(dp(1), palette.pillUnselectedStroke)
+    private fun LinearLayout.accessibleToggle(label: String, role: String, checked: () -> Boolean) {
+        contentDescription = label
+        touchFeedback()
+        for (index in 0 until childCount) {
+            getChildAt(index).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = role
+                info.isCheckable = true
+                info.isChecked = checked()
+            }
+        }
+    }
+
+    /** Stack groups of choices at larger text sizes instead of squeezing the labels. */
+    private fun prepareControls(view: View) {
+        if (view.isClickable && view !is SeekBar) view.touchFeedback()
+        if (view !is ViewGroup) return
+        val children = (0 until view.childCount).map(view::getChildAt)
+        val config = resources.configuration
+        if (view is LinearLayout && view.orientation == LinearLayout.HORIZONTAL &&
+            children.size >= 2 && children.all { it is TextView && it.isClickable } &&
+            (config.fontScale > 1.25f || (children.size >= 3 && config.screenWidthDp < 350)) &&
+            view.parent !is HorizontalScrollView) {
+            view.orientation = LinearLayout.VERTICAL
+            children.forEachIndexed { index, child ->
+                child.layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    if (index > 0) topMargin = dp(6)
                 }
             }
         }
+        children.forEach(::prepareControls)
+    }
+
+    private fun coverChoices(labels: List<String>, initial: Int, choose: (Int) -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         labels.forEachIndexed { index, label ->
             row.addView(TextView(this).apply {
                 text = label
@@ -5674,14 +5464,31 @@ class MainActivity : AppCompatActivity() {
                 }
                 setOnClickListener {
                     if (!isSelected) {
-                        select(index)
+                        styleChoices(row, index)
                         choose(index)
                     }
                 }
             })
         }
-        select(initial)
+        prepareControls(row)
+        styleChoices(row, initial)
         return row
+    }
+
+    private fun styleChoices(row: LinearLayout, index: Int) {
+        for (i in 0 until row.childCount) {
+            val option = row.getChildAt(i) as TextView
+            val active = i == index
+            if (option.background != null && option.isSelected == active) continue
+            option.isSelected = active
+            option.setTextColor(if (active) palette.accentOnPrimary else palette.bodyText)
+            option.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            option.background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(if (active) palette.accent else palette.pillUnselectedBg)
+                if (!active) setStroke(dp(1), palette.pillUnselectedStroke)
+            }
+        }
     }
 
     private fun createCardLayout(): LinearLayout {
@@ -5700,7 +5507,7 @@ class MainActivity : AppCompatActivity() {
         return TextView(this).apply {
             text = desc
             setTextColor(palette.secondaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(dp(2), dp(2), dp(2), 0)
         }
     }
@@ -5710,15 +5517,15 @@ class MainActivity : AppCompatActivity() {
             text = label
             isAllCaps = false
             setTextColor(palette.secondaryBtnText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             background = GradientDrawable().apply {
                 setColor(palette.secondaryBtnBg)
                 cornerRadius = dp(14).toFloat()
             }
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            minHeight = 0
-            minimumHeight = 0
+            minHeight = dp(48)
+            touchFeedback()
         }
     }
 
@@ -5738,6 +5545,11 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == Activity.RESULT_OK) {
             val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
+            when (requestCode) {
+                pickLockscreenImageRequest, pickLockscreenVideoRequest -> selectPreviewScreen(false)
+                pickHomeImageRequest, pickHomeVideoRequest, pickHomeBlurImageRequest, pickHomeBlurVideoRequest ->
+                    selectPreviewScreen(true)
+            }
             when (requestCode) {
                 pickLockscreenImageRequest -> showCropDialogForUri(uri, "default_wallpaper.png")
                 pickLockscreenVideoRequest -> saveVideoWallpaperFromUri(
@@ -5764,18 +5576,36 @@ class MainActivity : AppCompatActivity() {
                     legacyPhotoNames = listOf("home_blur_wallpaper.png")
                 )
                 exportSettingsRequest -> exportSettingsToUri(uri)
-                importSettingsRequest -> importSettingsFromUri(uri)
+                importSettingsRequest -> confirm(R.string.confirm_import) { importSettingsFromUri(uri) }
             }
         }
     }
 
-    private fun decodeSmallThumbnail(file: File): Bitmap? {
+    private fun standbyPreviewFile(home: HomeMode): File? {
+        val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
+        fun media(key: String, thumb: String, photo: String): File? {
+            if (prefs.getBoolean(key, false)) File(filesDir, thumb).takeIf { it.isFile }?.let { return it }
+            return File(filesDir, photo).takeIf { it.isFile }
+        }
+        val custom = when (home) {
+            HomeMode.CUSTOM -> media(BlurVideoWallpaperService.KEY_HOME_WALLPAPER_IS_VIDEO,
+                BlurVideoWallpaperService.HOME_WALLPAPER_VIDEO_THUMB_NAME, "home_wallpaper.png")
+            HomeMode.DIFFUSION -> media(BlurVideoWallpaperService.KEY_HOME_BLUR_WALLPAPER_IS_VIDEO,
+                BlurVideoWallpaperService.HOME_BLUR_WALLPAPER_VIDEO_THUMB_NAME, "home_blur_wallpaper.png")
+            else -> null
+        }
+        return custom ?: media(BlurVideoWallpaperService.KEY_DEFAULT_WALLPAPER_IS_VIDEO,
+            BlurVideoWallpaperService.DEFAULT_WALLPAPER_VIDEO_THUMB_NAME, "default_wallpaper.png")
+            ?: File(filesDir, "default_wallpaper.jpg").takeIf { it.isFile }
+    }
+
+    private fun decodeSmallThumbnail(file: File, edge: Int = 200): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             var sample = 1
             val maxDim = max(bounds.outWidth, bounds.outHeight)
-            while (maxDim / sample > 360) {
+            while (maxDim / sample > edge) {
                 sample *= 2
             }
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -5802,6 +5632,7 @@ class MainActivity : AppCompatActivity() {
             else -> null
         }
 
+        previewImageView?.visibility = if (activeLockThumbFile == null) View.GONE else View.VISIBLE
         if (isVideoActive) {
             val sizeMb = String.format(Locale.US, "%.1f MB", videoFile.length() / (1024.0 * 1024.0))
             statusText?.text = getString(R.string.status_video_ok, sizeMb)
@@ -5824,6 +5655,8 @@ class MainActivity : AppCompatActivity() {
                 homeBlurVideoFile.exists() && homeBlurVideoFile.length() > 0L
 
         val homeBlurPngFile = File(filesDir, "home_blur_wallpaper.png")
+        homeBlurPreviewImageView?.visibility = if (!isHomeBlurVideoActive && !homeBlurPngFile.exists() &&
+            activeLockThumbFile == null) View.GONE else View.VISIBLE
         if (isHomeBlurVideoActive) {
             val sizeMb = String.format(Locale.US, "%.1f MB", homeBlurVideoFile.length() / (1024.0 * 1024.0))
             homeBlurStatusText?.text = getString(R.string.status_home_blur_video_ok, sizeMb)
@@ -5850,6 +5683,8 @@ class MainActivity : AppCompatActivity() {
                 homeVideoFile.exists() && homeVideoFile.length() > 0L
 
         val homePngFile = File(filesDir, "home_wallpaper.png")
+        homePreviewImageView?.visibility = if (!isHomeVideoActive && !homePngFile.exists() &&
+            activeLockThumbFile == null) View.GONE else View.VISIBLE
         if (isHomeVideoActive) {
             val sizeMb = String.format(Locale.US, "%.1f MB", homeVideoFile.length() / (1024.0 * 1024.0))
             homeStatusText?.text = getString(R.string.status_home_video_ok, sizeMb)

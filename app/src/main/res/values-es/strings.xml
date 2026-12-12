@@ -3,19 +3,13 @@
     <string name="app_subtitle">Portadas Animadas en la Pantalla de Bloqueo</string>
 
     <string name="preview_section_label">VISTA PREVIA EN VIVO</string>
-    <string name="preview_tab_lockscreen">Pantalla de Bloqueo</string>
-    <string name="preview_tab_home">Pantalla de Inicio</string>
+    <string name="preview_tab_lockscreen">Bloqueo</string>
+    <string name="preview_tab_home">Inicio</string>
     <string name="preview_home_blur_badge">Difusión (Blur)</string>
     <string name="preview_home_photo_badge">Foto Fija</string>
 
-    <string name="service_status_active">Servicio Activo</string>
-    <string name="service_status_inactive">Fondo Inactivo</string>
-    <string name="service_status_perm_needed">Permiso Pendiente</string>
-    <string name="btn_configure_wallpaper">Configurar Live Wallpaper</string>
-
-    <string name="tab_appearance">Apariencia</string>
-    <string name="tab_behavior">Comportamiento</string>
-    <string name="tab_system">Sistema</string>
+    <string name="service_status_active">Cambiar fondo</string>
+    <string name="btn_configure_wallpaper">Establecer fondo</string>
 
     <string name="section_shadows_title">Sombras y Degradados</string>
     <string name="section_presets_title">Preajustes Visuales Rápidos</string>
@@ -60,12 +54,11 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
 
-    <string name="card_perm_title">Detección de Música</string>
-    <string name="card_perm_desc">Android concede acceso amplio a notificaciones. Esta app solo lo usa para detectar sesiones de reproducción y leer sus portadas y datos. Puedes excluir aplicaciones.</string>
-    <string name="perm_status_ok">● Permiso Concedido</string>
-    <string name="perm_status_missing">● Permiso Pendiente</string>
-    <string name="btn_grant_perm">Configurar Permiso</string>
-    <string name="btn_restricted_help">⚠️ ¿Bloqueado en Android 13+? Cómo desbloquear</string>
+    <string name="card_perm_desc">Android concede acceso amplio a las notificaciones. MusicWallpaper lo usa para sesiones multimedia, canciones y portadas. La búsqueda empieza sin conexión.</string>
+    <string name="perm_status_ok">Permiso Concedido</string>
+    <string name="perm_status_missing">Permiso Pendiente</string>
+    <string name="btn_grant_perm">Acceso a notificaciones</string>
+    <string name="btn_restricted_help">Bloqueado en Android 13+? Cómo desbloquear</string>
     <string name="restricted_help_title">Desbloquear Ajuste Restringido (Android 13+)</string>
     <string name="restricted_help_msg">El acceso a notificaciones es delicado. Verifica el APK antes de concederlo. Algunos dispositivos ofrecen Permitir ajustes restringidos en el menú de información de la app. Respeta las restricciones del dispositivo.</string>
     <string name="btn_open_app_info">Abrir Información de la App</string>
@@ -83,7 +76,7 @@
     <string name="search_mode_desc_offline">Predeterminado. Usa la portada local del reproductor, sin búsquedas online.</string>
 
     <string name="chk_wifi_only_title">Portadas animadas solo por Wi-Fi</string>
-    <string name="chk_wifi_only_desc">Ahorra datos móviles usando portadas estáticas en 4G/5G y reproduciendo videos .m3u8 únicamente con Wi-Fi.</string>
+    <string name="chk_wifi_only_desc">Solo las portadas animadas requieren Wi-Fi. Las búsquedas y las imágenes fijas pueden usar datos móviles.</string>
 
     <string name="chk_battery_saver_title">Pausar animaciones en Ahorro de Batería</string>
     <string name="chk_battery_saver_desc">Congela automáticamente las portadas animadas en un fotograma nítido mientras el Ahorro de Batería de Android esté activo.</string>
@@ -96,20 +89,20 @@
     <string name="cache_limit_200mb">200 MB</string>
     <string name="cache_limit_1gb">1 GB</string>
     <string name="cache_limit_5gb">5 GB</string>
-    <string name="btn_clear_cache">🗑️ Limpiar Caché de Portadas (%1$s)</string>
+    <string name="btn_clear_cache">Limpiar Caché de Portadas (%1$s)</string>
     <string name="toast_cache_cleared">¡Caché de portadas limpiada!</string>
 
-    <string name="btn_reload_current_track">🔄 Recargar portada de esta canción</string>
-    <string name="toast_reload_current_track_started">Caché de esta canción borrada. Buscando portada…</string>
+    <string name="btn_reload_current_track">Recargar portada de esta canción</string>
+    <string name="toast_reload_current_track_started">Actualización de portada solicitada.</string>
 
     <string name="card_photo_title">Fondos de Espera y Pantalla de Inicio</string>
     <string name="card_photo_desc">Tu foto o video de espera (hasta 50 MB) se muestra automáticamente al pausar la música.</string>
     <string name="btn_pick_photo">Elegir Foto de Pantalla de Bloqueo</string>
-    <string name="btn_pick_standby_photo">🖼️ Elegir Foto</string>
-    <string name="btn_pick_standby_video">🎬 Elegir Video</string>
-    <string name="status_photo_ok">✅ Foto de espera activa</string>
-    <string name="status_video_ok">🎬 Video de espera activo (%1$s)</string>
-    <string name="status_photo_none">ℹ️ Aún no se ha elegido una foto o video de espera</string>
+    <string name="btn_pick_standby_photo">Elegir Foto</string>
+    <string name="btn_pick_standby_video">Elegir Video</string>
+    <string name="status_photo_ok">Foto de espera activa</string>
+    <string name="status_video_ok">Video de espera activo (%1$s)</string>
+    <string name="status_photo_none">Aún no se ha elegido una foto o video de espera</string>
     <string name="chooser_title">Selecciona una foto de fondo</string>
     <string name="chooser_video_title">Selecciona un video de fondo (máx. 50 MB)</string>
     <string name="toast_photo_saved">¡Fondo de pantalla guardado con éxito!</string>
@@ -124,11 +117,7 @@
     <string name="chk_pause_cover_on_pause_title">Pausar portada animada al pausar la música</string>
     <string name="chk_pause_cover_on_pause_desc">Congela el video de la portada animada (.m3u8) en el fotograma actual mientras la música esté pausada y lo reanuda al reproducir.</string>
 
-    <string name="chk_lockscreen_only_title">Mostrar música solo en la Pantalla de Bloqueo</string>
-    <string name="chk_lockscreen_only_desc">Úsalo solo si tu dispositivo no permite aplicar MusicWallpaper únicamente en la pantalla de bloqueo. Elige una foto abajo y aplícalo en \"Pantalla de inicio y bloqueo\".</string>
     <string name="home_photo_section_title">Apariencia de la Pantalla de Inicio</string>
-    <string name="chk_home_blur_title">Usar difusión (Blur) de la portada en Inicio</string>
-    <string name="chk_home_blur_desc">Rellena la Pantalla de Inicio con un desenfoque gaussiano suave y atenuado de la portada actual para facilitar la lectura de iconos.</string>
     <string name="home_blur_style_title">Estilo de difusión</string>
     <string name="home_blur_style_classic">Clásico</string>
     <string name="home_blur_style_fluid">Fluido</string>
@@ -141,12 +130,12 @@
     <string name="home_blur_brightness_format">Brillo de Difusión en Inicio: %1$d%%</string>
     <string name="home_blur_photo_section_title">Fondo de Pantalla de Inicio (sin música)</string>
     <string name="btn_pick_home_blur_photo">Elegir Foto de Espera de Inicio</string>
-    <string name="status_home_blur_photo_ok">✅ Foto de espera de inicio activa</string>
-    <string name="status_home_blur_video_ok">🎬 Video de espera de inicio activo (%1$s)</string>
+    <string name="status_home_blur_photo_ok">Foto de espera de inicio activa</string>
+    <string name="status_home_blur_video_ok">Video de espera de inicio activo (%1$s)</string>
     <string name="btn_pick_home_photo">Elegir Foto de Pantalla de Inicio</string>
-    <string name="status_home_photo_ok">✅ Foto personalizada de inicio activa</string>
-    <string name="status_home_video_ok">🎬 Video personalizado de inicio activo (%1$s)</string>
-    <string name="status_home_photo_none">ℹ️ Usando el fondo de espera como respaldo</string>
+    <string name="status_home_photo_ok">Foto personalizada de inicio activa</string>
+    <string name="status_home_video_ok">Video personalizado de inicio activo (%1$s)</string>
+    <string name="status_home_photo_none">Usando el fondo de espera como respaldo</string>
 
     <string name="card_pos_title">Ajustes de Portada y Blur</string>
     <string name="preview_caption">Vista Previa de Pantalla de Bloqueo</string>
@@ -188,41 +177,41 @@
     <string name="btn_activate_wallpaper">Activar Fondo Animado</string>
     <string name="toast_error_generic">No se pudo abrir la pantalla del sistema</string>
 
-    <string name="btn_export_settings">📤 Exportar (.json)</string>
-    <string name="btn_import_settings">📥 Importar (.json)</string>
+    <string name="btn_export_settings">Exportar (.json)</string>
+    <string name="btn_import_settings">Importar (.json)</string>
     <string name="toast_export_success">¡Configuración exportada con éxito!</string>
     <string name="toast_export_error">No se pudo exportar la configuración.</string>
     <string name="toast_import_success">Ajustes importados. Búsqueda de portadas en Offline.</string>
     <string name="toast_import_error">Archivo de configuración inválido o ilegible.</string>
 
     <string name="crop_dialog_title">Ajustar Recorte del Fondo</string>
-    <string name="crop_dialog_hint">Arrastra con 1 dedo para mover • Pellizca con 2 dedos para zoom</string>
+    <string name="crop_dialog_hint">Arrastra para mover, pellizca para ampliar o toca para restablecer. También puedes usar los botones.</string>
     <string name="btn_save_crop">Guardar Fondo</string>
     <string name="btn_cancel">Cancelar</string>
 
-    <string name="btn_faq">❓ Preguntas Frecuentes (FAQ)</string>
-    <string name="faq_dialog_title">❓ Preguntas Frecuentes (FAQ)</string>
+    <string name="btn_faq">Preguntas Frecuentes (FAQ)</string>
+    <string name="faq_dialog_title">Preguntas Frecuentes (FAQ)</string>
 
     <string name="faq_q1">1. ¿Cómo mantengo la última portada en la Pantalla de Bloqueo sin dejarla en la Pantalla de Inicio?</string>
-    <string name="faq_a1">Activa \"Mantener la última portada al pausar\" y también \"Mostrar música solo en la Pantalla de Bloqueo\". Luego elige tu foto fija para la Pantalla de Inicio y aplica MusicWallpaper en \"Pantalla de inicio y bloqueo\". Así, la última portada permanecerá solo en la pantalla de bloqueo incluso tras detener la música.</string>
+    <string name="faq_a1">En Pantallas, conserva la última portada al pausar. Elige Personalizado para Inicio y selecciona una foto o vídeo. Aplica el fondo a ambas pantallas en Android.</string>
 
-    <string name="faq_q2">2. ¿Por qué no puedo activar \"Usar difusión (Blur) en Inicio\" y \"Mostrar música solo en la Pantalla de Bloqueo\" al mismo tiempo?</string>
-    <string name="faq_a2">Ambas opciones controlan comportamientos distintos para la Pantalla de Inicio mientras suena música:\n• Difusión (Blur) en Inicio: rellena la Pantalla de Inicio con un desenfoque suave del álbum actual y vuelve a su foto de espera al pausar.\n• Solo en Pantalla de Bloqueo: mantiene siempre tu foto fija en Inicio.\nCada opción cuenta con su propio selector de foto independiente.</string>
+    <string name="faq_q2">2. ¿Cómo difumino el inicio?</string>
+    <string name="faq_a2">Desactiva la portada original en Portada. En Pantallas, elige Difusión. Elige una imagen de espera independiente o usa el fondo de espera principal.</string>
 
-    <string name="faq_q3">3. Mi dispositivo ya permite aplicar fondos animados solo en la Pantalla de Bloqueo. ¿Necesito activar \"Mostrar música solo en la Pantalla de Bloqueo\"?</string>
-    <string name="faq_a3">No. Esa opción es únicamente para dispositivos o capas que no permiten aplicar fondos animados de forma exclusiva en la pantalla de bloqueo. Si tu teléfono ya lo permite, déjala desactivada.</string>
+    <string name="faq_q3">3. ¿Puedo cambiar solo el bloqueo?</string>
+    <string name="faq_a3">Elige Bloqueo en Android si está disponible. También puedes elegir Personalizado en Pantallas para mantener tu foto o vídeo en Inicio.</string>
 
     <string name="faq_q4">4. Android bloqueó el Acceso a Notificaciones con \"Ajuste restringido\". ¿Cómo lo desbloqueo?</string>
     <string name="faq_a4">Concede acceso a notificaciones solo si confías en esta versión. Android puede restringir las apps instaladas por APK. Consulta la información de la aplicación.</string>
 
     <string name="faq_q5">5. ¿Cómo evito que YouTube, Reels o navegadores cambien mi fondo de pantalla?</string>
-    <string name="faq_a5">En la pestaña Comportamiento, toca \"Apps Ignoradas\" y marca las aplicaciones de video, redes sociales o navegadores que no quieras que MusicWallpaper detecte.</string>
+    <string name="faq_a5">Abre Configuración o Reproducción. Usa Apps Ignoradas para bloquear aplicaciones o permite solo los reproductores seleccionados.</string>
 
     <string name="faq_q6">6. ¿Por qué algunas canciones aparecen estáticas o tardan unos segundos en actualizarse con Wi-Fi lento?</string>
-    <string name="faq_a6">Offline usa la portada local. Online y Auto dependen de la disponibilidad de Apple. Algunos álbumes no tienen animación.</string>
+    <string name="faq_a6">Sin conexión usa la portada del reproductor. Auto y Online dependen de Apple. Máx. solo usa imágenes fijas. Elige una resolución fija en Portada para permitir animaciones.</string>
 
     <string name="faq_q7">7. ¿Mantener la portada animada al pausar o usar Difusión en Inicio consume mucha batería?</string>
-    <string name="faq_a7">No. Tanto el reproductor de video (ExoPlayer) como el desenfoque en GPU se pausan automáticamente cuando la pantalla se apaga. En la Pantalla de Inicio con Difusión activa, la transición dura 260ms y el video se detiene enseguida, manteniendo el consumo prácticamente nulo.</string>
+    <string name="faq_a7">El vídeo y los efectos en movimiento pueden usar más energía. Activa Reducir movimiento en Sistema y el ahorro de batería en Reproducción. El consumo depende del dispositivo.</string>
 
     <string name="faq_q8">8. ¿Por qué no aparece \"Colores Dinámicos del Sistema (Material You)\" en mi teléfono?</string>
     <string name="faq_a8">Esta función está habilitada exclusivamente en dispositivos Google Pixel 7 o superiores, ya que depende del motor nativo Material You de Pixel en la pantalla de bloqueo (con un intervalo de 60 segundos para proteger la CPU).</string>
@@ -244,4 +233,53 @@
     <string name="allowed_players">Seleccionar reproductores permitidos</string>
     <string name="allowed_count">Reproductores permitidos (%1$d)</string>
     <string name="preview_waiting">Reproduce música</string>
+
+    <string name="setup">Configuración</string>
+    <string name="setup_skip">Omitir</string>
+    <string name="setup_open">Abrir editor</string>
+    <string name="setup_title">Tu música en pantalla</string>
+    <string name="setup_intro">Usa las portadas de los álbumes como fondo. Puedes editar ahora y terminar la configuración después.</string>
+    <string name="setup_players">Elige reproductores</string>
+    <string name="setup_access">Conecta tu música</string>
+    <string name="setup_apply">Elige el fondo</string>
+    <string name="setup_picker">Android mostrará una vista previa y te preguntará dónde aplicarlo.</string>
+    <string name="editor_title">Fondo de pantalla</string>
+    <string name="editor_back">Volver al editor</string>
+    <string name="editor_artwork">Portada</string>
+    <string name="editor_screens">Pantallas</string>
+    <string name="editor_playback">Reproducción</string>
+    <string name="editor_system">Sistema</string>
+    <string name="editor_example">Portada de ejemplo</string>
+    <string name="editor_live">Portada del reproductor</string>
+    <string name="editor_standby">Foto en espera</string>
+    <string name="editor_video">Fotograma del vídeo</string>
+    <string name="editor_expand">Ampliar vista previa</string>
+    <string name="editor_collapse">Cerrar vista previa</string>
+    <string name="editor_connect">Conecta un reproductor en Configuración para ver tu música.</string>
+    <string name="editor_wait">Reproduce música con portada para verla aquí.</string>
+    <string name="editor_blocked">No hay reproductores permitidos. Elige uno en Configuración.</string>
+    <string name="editor_motion">Reducir movimiento</string>
+    <string name="editor_motion_hint">Desactiva los efectos de movimiento, zoom, paralaje y animaciones de la interfaz. El vídeo se controla por separado.</string>
+    <string name="home_match">Portada</string>
+    <string name="home_blurred">Difusión</string>
+    <string name="home_custom">Personalizado</string>
+    <string name="home_original_hint">Personalizado muestra la portada solo en la pantalla de bloqueo. Desactiva la portada original en Portada para usar Difusión.</string>
+    <string name="home_choice_hint">Difusión suaviza la portada tras los iconos. Personalizado deja la portada solo en la pantalla de bloqueo.</string>
+    <string name="crop_left">Mover a la izquierda</string>
+    <string name="crop_right">Mover a la derecha</string>
+    <string name="crop_up">Mover hacia arriba</string>
+    <string name="crop_down">Mover hacia abajo</string>
+    <string name="crop_in">Acercar</string>
+    <string name="crop_out">Alejar</string>
+    <string name="no_apps">No hay aplicaciones coincidentes</string>
+    <string name="confirm_reset">¿Restablecer los ajustes visuales? No se puede deshacer.</string>
+    <string name="confirm_import">¿Reemplazar los ajustes actuales? La búsqueda de portadas volverá al modo sin conexión.</string>
+    <string name="confirm_cache">¿Eliminar las portadas descargadas del dispositivo?</string>
+    <string name="still_only">Máx. seleccionado. Elige una resolución fija en Portada para permitir portadas animadas.</string>
+    <string name="preview_show_art">Ver portada</string>
+    <string name="preview_show_standby">Ver fondo en espera</string>
+    <string name="preview_custom_empty">No se eligió contenido para Inicio</string>
+    <string name="player_empty">No has elegido reproductores. Todos están bloqueados.</string>
+    <string name="crop_reset">Restablecer recorte</string>
+    <string name="preview_switch">%1$s · %2$s</string>
 </resources>
