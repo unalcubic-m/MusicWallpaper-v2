@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MusicWallpaper</string>
+    <string name="app_name">MusicWallpaper Personal</string>
     <string name="app_subtitle">Live Lockscreen Animated Artwork</string>
 
     <string name="preview_section_label">LIVE PREVIEW</string>
@@ -61,21 +61,14 @@
     <string name="theme_dark">Dark</string>
 
     <string name="card_perm_title">Music Detection</string>
-    <string name="card_perm_desc">Detects media playing from any app on your device. Use the exception list to ignore specific apps (like YouTube or browsers).</string>
+    <string name="card_perm_desc">Android grants broad notification access. This build uses it only to detect media sessions and read their artwork and track information. Use Ignored Apps to exclude players.</string>
     <string name="perm_status_ok">● Permission Granted</string>
     <string name="perm_status_missing">● Permission Required</string>
     <string name="btn_grant_perm">Configure Permission</string>
     <string name="btn_restricted_help">⚠️ Blocked on Android 13+? How to unlock</string>
     <string name="restricted_help_title">Unlock Restricted Setting (Android 13+)</string>
-    <string name="restricted_help_msg">When installing an APK outside the Play Store, Android blocks Notification Access by default:\n\n1. Tap \"Configure Permission\" first and tap on MusicWallpaper (a Restricted Setting warning will appear—tap OK).\n\n2. Tap \"Open App Info\" below, tap the 3 dots (⋮) in the top-right corner, and select \"Allow restricted settings\".\n\n3. Return here and enable \"Configure Permission\" normally!</string>
+    <string name="restricted_help_msg">Notification access is sensitive. Verify this APK before granting it. On some phones, App info offers Allow restricted settings in its menu. Respect device restrictions.</string>
     <string name="btn_open_app_info">Open App Info</string>
-    <string name="chk_update_notif_title">Notify when a new update is available</string>
-    <string name="chk_update_notif_desc">Checks GitHub every 12 hours in the background and sends a single notification per new version.</string>
-    <string name="toast_notif_perm_denied">Notification permission denied. Update alerts were disabled.</string>
-    <string name="notif_channel_updates_name">App Updates</string>
-    <string name="notif_channel_updates_desc">Notifies once when a new version of MusicWallpaper is released on GitHub.</string>
-    <string name="notif_update_title">🚀 MusicWallpaper v%1$s available!</string>
-    <string name="notif_update_body">Tap to download the new APK from GitHub.</string>
     <string name="btn_excluded_apps">Ignored Apps (%1$d)</string>
     <string name="dialog_excluded_title">Select Apps to Ignore</string>
     <string name="search_apps_hint">Search app name...</string>
@@ -85,9 +78,9 @@
     <string name="search_mode_online">Online</string>
     <string name="search_mode_auto">Auto</string>
     <string name="search_mode_offline">Offline</string>
-    <string name="search_mode_desc_online">Always searches online for official animated (.m3u8) and high-res covers.</string>
-    <string name="search_mode_desc_auto">Smart mode (offline-first): shows your player\'s cover immediately on track change, then upgrades to the official online cover once loaded (stays local on slow connections).</string>
-    <string name="search_mode_desc_offline">100% Offline: skips all online searches and uses exclusively the cover embedded in your media player notification.</string>
+    <string name="search_mode_desc_online">Searches Apple for animated and high-resolution covers.</string>
+    <string name="search_mode_desc_auto">Shows local art first, then searches Apple for an upgrade.</string>
+    <string name="search_mode_desc_offline">Default. Uses artwork shared locally by your player. No online searches.</string>
 
     <string name="chk_wifi_only_title">Animated covers on Wi-Fi only</string>
     <string name="chk_wifi_only_desc">Saves mobile data by using static album covers on 4G/5G and playing animated .m3u8 videos only on Wi-Fi.</string>
@@ -106,11 +99,6 @@
     <string name="btn_clear_cache">🗑️ Clear Artwork Cache (%1$s)</string>
     <string name="toast_cache_cleared">Artwork cache cleared!</string>
 
-    <string name="diag_header_collapsed">🔍 Media Diagnostics ▾</string>
-    <string name="diag_header_expanded">🔍 Media Diagnostics ▴</string>
-    <string name="diag_copy_hint">Tap the text below to copy metadata</string>
-    <string name="diag_box_empty">No active music detected yet. Play a song on your media player to inspect its metadata.</string>
-    <string name="toast_diag_copied">Diagnostic metadata copied to clipboard!</string>
     <string name="btn_reload_current_track">🔄 Reload artwork for this track</string>
     <string name="toast_reload_current_track_started">Current track cache cleared. Fetching artwork…</string>
 
@@ -176,7 +164,7 @@
     <string name="chk_clock_gradient_title">Top gradient shadow (Clock)</string>
     <string name="chk_clock_gradient_desc">Lockscreen only. Adds a subtle top vignette to improve clock readability on bright covers.</string>
     <string name="chk_bottom_gradient_title">Bottom gradient shadow (Footer)</string>
-    <string name="chk_bottom_gradient_desc">Lockscreen only. Adds a subtle fade along the bottom 15% for shortcuts and fingerprint icon.</string>
+    <string name="chk_bottom_gradient_desc" formatted="false">Lockscreen only. Adds a subtle fade along the bottom 15% for shortcuts and fingerprint icon.</string>
     <string name="chk_tinted_gradients_title">Tint shadows (iOS-style)</string>
     <string name="chk_tinted_gradients_desc">Lockscreen only. Uses cover edge tones for a smooth matte finish instead of pure black.</string>
     <string name="chk_film_grain_title">Subtle Film Grain</string>
@@ -204,7 +192,7 @@
     <string name="btn_import_settings">📥 Import (.json)</string>
     <string name="toast_export_success">Settings exported successfully!</string>
     <string name="toast_export_error">Could not export settings.</string>
-    <string name="toast_import_success">Settings imported successfully!</string>
+    <string name="toast_import_success">Settings imported. Artwork search reset to Offline.</string>
     <string name="toast_import_error">Invalid or unreadable settings file.</string>
 
     <string name="crop_dialog_title">Adjust Wallpaper Crop</string>
@@ -212,26 +200,8 @@
     <string name="btn_save_crop">Save Wallpaper</string>
     <string name="btn_cancel">Cancel</string>
 
-    <string name="btn_check_updates">Check for Updates (v%1$s)</string>
-    <string name="update_dialog_title">🚀 New Update Available (v%1$s)</string>
-    <string name="update_dialog_msg">A new version of MusicWallpaper is available on GitHub!\n\n%1$s</string>
-    <string name="btn_download_update">Download APK</string>
-    <string name="btn_later">Later</string>
-    <string name="toast_up_to_date">You are already using the latest version (v%1$s)!</string>
-    <string name="toast_update_check_error">Could not check GitHub updates right now.</string>
-
     <string name="btn_faq">❓ Frequently Asked Questions (FAQ)</string>
     <string name="faq_dialog_title">❓ Frequently Asked Questions</string>
-    <string name="btn_copy_adb">📋 Copy ADB Commands</string>
-    <string name="toast_adb_copied">ADB commands copied to clipboard!</string>
-
-    <string name="btn_donate">☕ Support the Project</string>
-    <string name="donate_dialog_title">☕ Support MusicWallpaper</string>
-    <string name="donate_dialog_msg">MusicWallpaper is completely free, open-source, and ad-free. If you enjoy using it and would like to buy me a coffee to help keep updates coming, any contribution is hugely appreciated!</string>
-    <string name="btn_donate_paypal">💙 Donate via PayPal</string>
-    <string name="donate_pix_title">Pix (Brazil)</string>
-    <string name="btn_copy_pix">📋 Copy Pix Key</string>
-    <string name="toast_pix_copied">Pix key copied to clipboard!</string>
 
     <string name="faq_q1">1. How do I keep the last album cover on my Lockscreen without keeping it on my Home Screen?</string>
     <string name="faq_a1">Enable both \"Keep last album cover when paused\" and \"Show music artwork on Lockscreen only\". Then pick your preferred static Home Screen photo and apply MusicWallpaper to \"Home and lock screens\". The last cover stays active only on the Lockscreen even after music stops.</string>
@@ -243,17 +213,26 @@
     <string name="faq_a3">No. That option is only for devices/ROMs that don\'t allow applying Live Wallpapers exclusively to the Lockscreen. If your phone lets you set it on the Lockscreen alone, leave this toggle off.</string>
 
     <string name="faq_q4">4. Android blocked Notification Access with \"Restricted setting\". How do I unlock it?</string>
-    <string name="faq_a4">On Android 13+, sideloaded APKs have Notification Access restricted by default.\n\nOption A — On your phone:\n1. Tap \"Configure Permission\" and select MusicWallpaper (tap OK on the warning).\n2. Open App Info, tap the 3 dots (⋮) in the top-right corner, and select \"Allow restricted settings\".\n3. Return and enable MusicWallpaper normally.\n\nOption B — Via ADB (PC or Shizuku/Termux):\nadb shell appops set com.lucasvinicius.musicwallpaper2 ACCESS_RESTRICTED_SETTINGS allow\n\nadb shell cmd notification allow_listener com.lucasvinicius.musicwallpaper2/com.lucasvinicius.musicwallpaper2.MusicNotificationListener</string>
+    <string name="faq_a4">Grant notification access only if you trust this build. Android may restrict sideloaded apps. Check the app information in system settings.</string>
 
     <string name="faq_q5">5. How do I stop YouTube, Reels, or browsers from changing my wallpaper?</string>
     <string name="faq_a5">In the Behavior tab, tap \"Ignored Apps\" and check any video players, social media apps, or browsers you don\'t want MusicWallpaper to track.</string>
 
     <string name="faq_q6">6. Why are some songs static or take a few seconds to update on slow Wi-Fi?</string>
-    <string name="faq_a6">Not all albums have official animated artwork in Apple Music. When unavailable, the app automatically downloads the 1000x1000 static cover or uses your player\'s notification artwork. On slow connections, you can switch Artwork Search Mode to \"Auto\" to fall back instantly to the player\'s cover.</string>
+    <string name="faq_a6">Offline uses the local player cover. Online and Auto depend on Apple availability. Some albums have no animation.</string>
 
     <string name="faq_q7">7. Does keeping the animated cover on pause or using Home Screen Diffusion drain a lot of battery?</string>
     <string name="faq_a7">No. Both the video decoder (ExoPlayer) and GPU blur passes automatically pause whenever the screen turns off. On the Home Screen with Diffusion enabled, the crossfade lasts 260ms and video playback pauses right after, keeping battery usage virtually zero.</string>
 
     <string name="faq_q8">8. Why doesn\'t \"Dynamic System Colors (Material You)\" show up on my phone?</string>
     <string name="faq_a8">This feature is exclusively enabled on Google Pixel 7 or newer devices, as it relies on Pixel\'s native Material You lockscreen color engine (with a strict 60-second cooldown to protect CPU performance).</string>
+    <string name="direct_art_title">Show original artwork</string>
+    <string name="direct_art_desc">Show the whole cover on black, without effects. Turn off to use visual presets and diffusion.</string>
+    <string name="artwork_consent">Send artist, album and track searches to Apple for non-excluded media sessions? This can include video and podcast titles. Apple and its media servers can see your IP address. Artwork is cached on this device. Choose Offline to stop requests.</string>
+    <string name="artwork_allow">Allow online artwork</string>
+    <string name="player_allow_title">Only selected players</string>
+    <string name="player_allow_desc">Only selected apps can supply artwork or trigger online searches. With none selected, no player is used.</string>
+    <string name="allowed_players">Select allowed players</string>
+    <string name="allowed_count">Allowed players (%1$d)</string>
+    <string name="preview_waiting">Play music to preview</string>
 </resources>

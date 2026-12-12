@@ -1,19 +1,15 @@
 package com.lucasvinicius.musicwallpaper2
 
-import android.Manifest
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -39,11 +35,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.hardware.Sensor
 import android.hardware.SensorManager
-import android.media.ExifInterface
-import android.media.MediaMetadata
+import androidx.exifinterface.media.ExifInterface
 import android.media.MediaMetadataRetriever
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -72,7 +65,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.PathParser
 import androidx.core.view.ViewCompat
@@ -82,8 +74,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -118,14 +108,11 @@ class MainActivity : AppCompatActivity() {
         val warnText: Int,
         val diagBg: Int,
         val diagStroke: Int,
-        val diagText: Int,
         val inputBg: Int,
         val pillUnselectedBg: Int,
         val pillUnselectedStroke: Int,
         val previewPlaceholder: Int,
         val previewFrameBorder: Int,
-        val adbBtnBg: Int,
-        val adbBtnStroke: Int,
         val dialogStroke: Int,
         val switchOffTrack: Int,
         val switchOffStroke: Int,
@@ -238,14 +225,11 @@ class MainActivity : AppCompatActivity() {
     )
 
     private lateinit var palette: AppPalette
+    private var previewGeneration = 0
+    private val localPreview by lazy { LocalPreview(this) { loadLocalPreview(it) } }
 
     private var activeTabIndex = 0
     private var isPreviewHomeMode = false
-
-    @Volatile
-    private var isUpdateCheckInProgress = false
-    private var activeUpdateDialog: AlertDialog? = null
-    private var suppressNextAutoUpdateCheck = false
 
     private var serviceStatusDot: View? = null
     private var serviceStatusText: TextView? = null
@@ -254,11 +238,8 @@ class MainActivity : AppCompatActivity() {
     private var permStatusBadge: TextView? = null
     private var btnRestrictedHelp: Button? = null
     private var restrictedHelpSpacer: View? = null
-    private var updateNotifySwitch: M3SwitchView? = null
-    private var btnExcludedApps: Button? = null
+    private var btnPlayerSelection: Button? = null
     private var btnClearCache: Button? = null
-    private var diagBodyTv: TextView? = null
-    private var isDiagExpanded: Boolean = false
 
     private var statusText: TextView? = null
     private var previewImageView: ImageView? = null
@@ -289,24 +270,16 @@ class MainActivity : AppCompatActivity() {
     private val pickLockscreenVideoRequest = 1006
     private val pickHomeVideoRequest = 1007
     private val pickHomeBlurVideoRequest = 1008
-    private val requestPostNotificationsCode = 2001
     private val maxStandbyVideoBytes = 50L * 1024L * 1024L
-
-    private val githubOwner = "lviniciuss-maker"
-    private val githubRepo = "MusicWallpaper-v2"
-
-    private val paypalDonateUrl = "https://www.paypal.com/donate/?business=6J6ACS6XFSFYE&no_recurring=0&currency_code=BRL"
-    private val pixDonateKey = "f73342e6-86cb-412c-aa5f-1ea2f1faf763"
 
     private val materialSettingsOuterPathData =
         "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94z"
 
-    private val debugUpdateReceiver = object : BroadcastReceiver() {
+    private val artworkReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == "com.lucasvinicius.musicwallpaper2.ACTION_DEBUG_METADATA_UPDATED") {
-                updateDiagnosticUI()
+            if (intent?.action == "com.lucasvinicius.musicwallpaper2.ACTION_ARTWORK_CHANGED") {
                 updateCacheSizeUI()
-                loadLatestCachedCoverForPreview()
+                localPreview.refresh()
             }
         }
     }
@@ -433,14 +406,11 @@ class MainActivity : AppCompatActivity() {
                 warnText = Color.parseColor("#FDD663"),
                 diagBg = subCardBg,
                 diagStroke = cardStroke,
-                diagText = Color.parseColor("#D2CEC9"),
                 inputBg = secondaryBtnBg,
                 pillUnselectedBg = subCardBg,
                 pillUnselectedStroke = cardStroke,
                 previewPlaceholder = secondaryBtnBg,
                 previewFrameBorder = blendColors(Color.parseColor("#55525A"), accentSoft, 0.30f),
-                adbBtnBg = toggleRowBg,
-                adbBtnStroke = cardStroke,
                 dialogStroke = cardStroke,
                 switchOffTrack = blendColors(Color.parseColor("#2E2D35"), surfaceTint, 0.22f),
                 switchOffStroke = blendColors(Color.parseColor("#55535E"), surfaceTint, 0.25f),
@@ -492,14 +462,11 @@ class MainActivity : AppCompatActivity() {
                 warnText = Color.parseColor("#8C5E00"),
                 diagBg = subCardBg,
                 diagStroke = cardStroke,
-                diagText = Color.parseColor("#242228"),
                 inputBg = secondaryBtnBg,
                 pillUnselectedBg = Color.WHITE,
                 pillUnselectedStroke = cardStroke,
                 previewPlaceholder = secondaryBtnBg,
                 previewFrameBorder = Color.parseColor("#9A97A2"),
-                adbBtnBg = accentSoft,
-                adbBtnStroke = cardStroke,
                 dialogStroke = cardStroke,
                 switchOffTrack = Color.parseColor("#E1E0E6"),
                 switchOffStroke = Color.parseColor("#B4B1BD"),
@@ -522,7 +489,6 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt("active_tab_index", activeTabIndex)
         outState.putBoolean("is_preview_home_mode", isPreviewHomeMode)
-        outState.putBoolean("suppress_next_auto_update_check", suppressNextAutoUpdateCheck)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -534,13 +500,12 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) {
             activeTabIndex = savedInstanceState.getInt("active_tab_index", 0).coerceIn(0, 2)
             isPreviewHomeMode = savedInstanceState.getBoolean("is_preview_home_mode", false)
-            suppressNextAutoUpdateCheck = savedInstanceState.getBoolean("suppress_next_auto_update_check", false)
         }
 
         val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
         val currentThemeMode = prefs.getInt("app_theme_mode", 0).coerceIn(0, 2)
         val isDark = resolveIsDarkTheme(currentThemeMode)
-        val coverSeedColor = extractSeedColorFromLatestCover()
+        val coverSeedColor = if (ArtworkPolicy.mode(prefs) == ArtworkPolicy.OFFLINE) null else extractSeedColorFromLatestCover()
         palette = buildPalette(isDark, coverSeedColor)
 
         window.statusBarColor = Color.TRANSPARENT
@@ -567,6 +532,7 @@ class MainActivity : AppCompatActivity() {
         }
         var currentBlurColorTintPercent = prefs.getInt("blur_color_tint_percent", 0).coerceIn(0, 100)
         var currentProgressiveFarBlur = prefs.getBoolean("progressive_far_blur_enabled", false)
+        var directArt = prefs.getBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true)
         var currentForceSquareCover = prefs.getBoolean("force_square_cover", false)
         var currentExpansionPercent = prefs.getInt("cover_expansion_percent", 0).coerceIn(0, 100)
         var currentHomeExpansionPercent = if (prefs.contains("home_cover_expansion_percent")) {
@@ -609,15 +575,8 @@ class MainActivity : AppCompatActivity() {
             BlurVideoWallpaperService.KEY_ARTWORK_CACHE_LIMIT_MB,
             200
         ).let { if (it in listOf(200, 1024, 5120)) it else 200 }
-        val savedUpdateNotif = prefs.getBoolean("update_notifications_enabled", false) && hasPostNotificationsPermission()
 
-        var currentSearchMode = if (prefs.contains("search_mode")) {
-            prefs.getInt("search_mode", 0).coerceIn(0, 2)
-        } else if (prefs.getBoolean("offline_only_mode", false)) {
-            2
-        } else {
-            0
-        }
+        var currentSearchMode = ArtworkPolicy.mode(prefs)
 
         val savedWifiOnlyAnimated = prefs.getBoolean("wifi_only_animated", false)
         val savedPauseOnBatterySaver = prefs.getBoolean("pause_on_battery_saver", true)
@@ -694,6 +653,7 @@ class MainActivity : AppCompatActivity() {
         fun refreshLivePreview() {
             updatePreviewModePills()
             livePreviewStage?.updateParams(
+                directArt = directArt,
                 lockTopOffsetPercent = currentOffsetPercent,
                 homeTopOffsetPercent = currentHomeOffsetPercent,
                 lockBlurPercent = currentBlurPercent,
@@ -709,7 +669,7 @@ class MainActivity : AppCompatActivity() {
                 tintedGradients = currentTintedGradients,
                 filmGrainEnabled = currentFilmGrainEnabled,
                 isHomeMode = isPreviewHomeMode,
-                homeUseAlbumBlur = currentHomeUseAlbumBlur,
+                homeUseAlbumBlur = !directArt && currentHomeUseAlbumBlur,
                 homeBlurFluidEnabled = currentHomeBlurFluidEnabled,
                 homeBlurFluidFrosted = currentHomeBlurFluidFrosted,
                 homeBlurBrightnessPercent = currentHomeBlurBrightness,
@@ -791,14 +751,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         val appTitleTv = TextView(this).apply {
-            text = getString(R.string.app_name)
+            text = getString(R.string.app_name).removeSuffix(" Personal")
+            maxLines = 1
             setTextColor(palette.primaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
 
         val versionTv = TextView(this).apply {
             text = " v$currentAppVersion"
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(palette.secondaryText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(dp(2), 0, 0, dp(2))
@@ -816,7 +779,7 @@ class MainActivity : AppCompatActivity() {
                 setStroke(dp(1), palette.cardStroke)
             }
             setOnClickListener {
-                showSettingsMenuDialog(currentThemeMode, currentAppVersion)
+                showSettingsMenuDialog(currentThemeMode)
             }
         }
 
@@ -934,10 +897,8 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 if (!isNotificationListenerEnabled()) {
                     try {
-                        suppressNextAutoUpdateCheck = true
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     } catch (_: Exception) {
-                        suppressNextAutoUpdateCheck = false
                         Toast.makeText(this@MainActivity, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
                     }
                 } else {
@@ -1802,32 +1763,50 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        tabAppearanceContainer.addView(presetsCard)
+        val effects = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (directArt) View.GONE else View.VISIBLE
+        }
+        val originalRow = createSwitchRow(
+            title = getString(R.string.direct_art_title),
+            desc = getString(R.string.direct_art_desc),
+            initialChecked = directArt
+        ) { checked ->
+            directArt = checked
+            prefs.edit().putBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, checked).apply()
+            effects.visibility = if (checked) View.GONE else View.VISIBLE
+            refreshLivePreview()
+            notifySettingsChanged()
+        }
+        tabAppearanceContainer.addView(createCardLayout().apply { addView(originalRow.container) })
         tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(lockOffsetCard.container)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(homePosSliderContainer)
-        tabAppearanceContainer.addView(blurStrengthCard.container)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(homeBlurSliderContainer)
-        tabAppearanceContainer.addView(shadowsCard)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(blurColorTintCard.container)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(textureMotionCard)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(diffusionAnimCard)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(forceSquareCard)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(expandCard.container)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(homeExpandSliderContainer)
-        tabAppearanceContainer.addView(dimCard.container)
-        tabAppearanceContainer.addView(createSpacer(10))
-        tabAppearanceContainer.addView(landscapePosCard.container)
-        tabAppearanceContainer.addView(createSpacer(14))
-        tabAppearanceContainer.addView(btnResetOffset)
+        tabAppearanceContainer.addView(effects)
+        effects.addView(presetsCard)
+        effects.addView(createSpacer(10))
+        effects.addView(lockOffsetCard.container)
+        effects.addView(createSpacer(10))
+        effects.addView(homePosSliderContainer)
+        effects.addView(blurStrengthCard.container)
+        effects.addView(createSpacer(10))
+        effects.addView(homeBlurSliderContainer)
+        effects.addView(shadowsCard)
+        effects.addView(createSpacer(10))
+        effects.addView(blurColorTintCard.container)
+        effects.addView(createSpacer(10))
+        effects.addView(textureMotionCard)
+        effects.addView(createSpacer(10))
+        effects.addView(diffusionAnimCard)
+        effects.addView(createSpacer(10))
+        effects.addView(forceSquareCard)
+        effects.addView(createSpacer(10))
+        effects.addView(expandCard.container)
+        effects.addView(createSpacer(10))
+        effects.addView(homeExpandSliderContainer)
+        effects.addView(dimCard.container)
+        effects.addView(createSpacer(10))
+        effects.addView(landscapePosCard.container)
+        effects.addView(createSpacer(14))
+        effects.addView(btnResetOffset)
 
         // =========================================================================
         // ABA 2: COMPORTAMENTO (PAPÉIS DE PAREDE + TELA INICIAL + REDE & PLAYERS)
@@ -2429,6 +2408,13 @@ class MainActivity : AppCompatActivity() {
             wifiOnlyRow.container.visibility = wifiVis
         }
 
+        fun selectArtworkMode(mode: Int) {
+            prefs.edit().putInt(ArtworkPolicy.MODE_KEY, mode).apply()
+            currentSearchMode = mode
+            applySearchModeUI(mode)
+            notifySettingsChanged()
+        }
+
         searchModeOptions.forEachIndexed { idx, (mode, label) ->
             val pill = TextView(this).apply {
                 text = label
@@ -2440,13 +2426,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 setOnClickListener {
                     if (currentSearchMode != mode) {
-                        currentSearchMode = mode
-                        prefs.edit()
-                            .putInt("search_mode", mode)
-                            .putBoolean("offline_only_mode", mode == 2)
-                            .apply()
-                        applySearchModeUI(mode)
-                        notifySettingsChanged()
+                        if (mode != ArtworkPolicy.OFFLINE && currentSearchMode == ArtworkPolicy.OFFLINE) {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle(R.string.search_mode_title)
+                                .setMessage(R.string.artwork_consent)
+                                .setNegativeButton(R.string.btn_cancel, null)
+                                .setPositiveButton(R.string.artwork_allow) { _, _ -> selectArtworkMode(mode) }
+                                .show()
+                        } else {
+                            selectArtworkMode(mode)
+                        }
                     }
                 }
             }
@@ -2464,10 +2453,21 @@ class MainActivity : AppCompatActivity() {
             notifySettingsChanged()
         }
 
-        btnExcludedApps = createSecondaryButton("").apply {
-            setOnClickListener { showExcludedAppsDialog() }
+        val playerMode = createSwitchRow(
+            title = getString(R.string.player_allow_title),
+            desc = getString(R.string.player_allow_desc),
+            initialChecked = prefs.getBoolean(PlayerPolicy.KEY, false)
+        ) { checked ->
+            prefs.edit().putBoolean(PlayerPolicy.KEY, checked).apply()
+            updatePlayerButtonCount()
+            localPreview.refresh()
+            notifySettingsChanged()
+            if (checked) showPlayerSelectionDialog()
         }
-        updateExcludedButtonCount()
+        btnPlayerSelection = createSecondaryButton("").apply {
+            setOnClickListener { showPlayerSelectionDialog() }
+        }
+        updatePlayerButtonCount()
 
         playbackCard.addView(searchModeTitleTv)
         playbackCard.addView(searchModePillsRow)
@@ -2477,7 +2477,8 @@ class MainActivity : AppCompatActivity() {
         playbackCard.addView(createThinDivider())
         playbackCard.addView(batterySaverRow.container)
         playbackCard.addView(createSpacer(10))
-        playbackCard.addView(btnExcludedApps)
+        playbackCard.addView(playerMode.container)
+        playbackCard.addView(btnPlayerSelection)
 
         tabBehaviorContainer.addView(wallpapersCard)
         tabBehaviorContainer.addView(createSpacer(10))
@@ -2500,10 +2501,8 @@ class MainActivity : AppCompatActivity() {
         val btnPermission = createSecondaryButton(getString(R.string.btn_grant_perm)).apply {
             setOnClickListener {
                 try {
-                    suppressNextAutoUpdateCheck = true
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 } catch (_: Exception) {
-                    suppressNextAutoUpdateCheck = false
                     Toast.makeText(this@MainActivity, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
                 }
             }
@@ -2524,30 +2523,6 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showRestrictedSettingsHelpDialog() }
         }
 
-        val updateNotifyRow = createSwitchRow(
-            title = getString(R.string.chk_update_notif_title),
-            desc = getString(R.string.chk_update_notif_desc),
-            initialChecked = savedUpdateNotif
-        ) { newState ->
-            if (newState) {
-                if (hasPostNotificationsPermission()) {
-                    prefs.edit().putBoolean("update_notifications_enabled", true).apply()
-                    notifySettingsChanged()
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    suppressNextAutoUpdateCheck = true
-                    ActivityCompat.requestPermissions(
-                        this,
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        requestPostNotificationsCode
-                    )
-                }
-            } else {
-                prefs.edit().putBoolean("update_notifications_enabled", false).apply()
-                notifySettingsChanged()
-            }
-        }
-        updateNotifySwitch = updateNotifyRow.switchView
-
         btnClearCache = createSecondaryButton(getString(R.string.btn_clear_cache, "0.0 MB")).apply {
             setOnClickListener {
                 thread {
@@ -2559,7 +2534,7 @@ class MainActivity : AppCompatActivity() {
                             setPackage(packageName)
                         })
                         updateCacheSizeUI()
-                        loadLatestCachedCoverForPreview()
+                        localPreview.refresh()
                         Toast.makeText(this@MainActivity, getString(R.string.toast_cache_cleared), Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -2571,9 +2546,6 @@ class MainActivity : AppCompatActivity() {
         systemCard.addView(btnPermission)
         systemCard.addView(restrictedHelpSpacer)
         systemCard.addView(btnRestrictedHelp)
-        systemCard.addView(createSpacer(10))
-        systemCard.addView(createThinDivider())
-        systemCard.addView(updateNotifyRow.container)
 
         if (isGooglePixel7OrNewer()) {
             val pixelColorsRow = createSwitchRow(
@@ -2681,7 +2653,6 @@ class MainActivity : AppCompatActivity() {
             }
             setOnClickListener {
                 try {
-                    suppressNextAutoUpdateCheck = true
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "application/json"
@@ -2690,7 +2661,6 @@ class MainActivity : AppCompatActivity() {
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent, exportSettingsRequest)
                 } catch (_: Exception) {
-                    suppressNextAutoUpdateCheck = false
                     Toast.makeText(this@MainActivity, getString(R.string.toast_export_error), Toast.LENGTH_SHORT).show()
                 }
             }
@@ -2702,7 +2672,6 @@ class MainActivity : AppCompatActivity() {
             }
             setOnClickListener {
                 try {
-                    suppressNextAutoUpdateCheck = true
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
@@ -2711,7 +2680,6 @@ class MainActivity : AppCompatActivity() {
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent, importSettingsRequest)
                 } catch (_: Exception) {
-                    suppressNextAutoUpdateCheck = false
                     Toast.makeText(this@MainActivity, getString(R.string.toast_import_error), Toast.LENGTH_SHORT).show()
                 }
             }
@@ -2720,52 +2688,6 @@ class MainActivity : AppCompatActivity() {
         backupRow.addView(btnExport)
         backupRow.addView(btnImport)
         backupCard.addView(backupRow)
-
-        // Caixa: Diagnóstico de Mídia
-        val diagBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                setColor(palette.cardBg)
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), palette.cardStroke)
-            }
-        }
-
-        val diagHeaderTv = TextView(this).apply {
-            text = getString(R.string.diag_header_collapsed)
-            setTextColor(palette.accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        }
-
-        val diagContentContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setPadding(0, dp(8), 0, 0)
-        }
-
-        val diagHintTv = TextView(this).apply {
-            text = getString(R.string.diag_copy_hint)
-            setTextColor(palette.mutedText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(0, 0, 0, dp(6))
-        }
-
-        diagBodyTv = TextView(this).apply {
-            setTextColor(palette.diagText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            typeface = Typeface.MONOSPACE
-            setLineSpacing(dp(2).toFloat(), 1.05f)
-            setOnClickListener {
-                val textToCopy = text?.toString() ?: ""
-                if (textToCopy.isNotEmpty()) {
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("MusicWallpaper Metadata", textToCopy))
-                    Toast.makeText(this@MainActivity, getString(R.string.toast_diag_copied), Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
 
         val btnReloadCurrentTrack = createSecondaryButton(getString(R.string.btn_reload_current_track)).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -2786,28 +2708,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        diagContentContainer.addView(diagHintTv)
-        diagContentContainer.addView(diagBodyTv)
-        diagContentContainer.addView(btnReloadCurrentTrack)
-
-        diagHeaderTv.setOnClickListener {
-            isDiagExpanded = !isDiagExpanded
-            diagContentContainer.visibility = if (isDiagExpanded) View.VISIBLE else View.GONE
-            diagHeaderTv.text = if (isDiagExpanded) {
-                getString(R.string.diag_header_expanded)
-            } else {
-                getString(R.string.diag_header_collapsed)
-            }
-        }
-
-        diagBox.addView(diagHeaderTv)
-        diagBox.addView(diagContentContainer)
-
         tabSystemContainer.addView(systemCard)
         tabSystemContainer.addView(createSpacer(10))
         tabSystemContainer.addView(backupCard)
         tabSystemContainer.addView(createSpacer(10))
-        tabSystemContainer.addView(diagBox)
+        tabSystemContainer.addView(btnReloadCurrentTrack)
 
         // =========================================================================
         // MONTAGEM FINAL DA HIERARQUIA
@@ -2826,15 +2731,11 @@ class MainActivity : AppCompatActivity() {
         updatePhotoStatusUI()
         updatePermissionStatusUI()
         updateServiceStatusUI()
-        syncUpdateNotificationToggle()
-        updateDiagnosticUI()
         updateCacheSizeUI()
-        loadLatestCachedCoverForPreview()
     }
 
     private fun openLiveWallpaperPicker() {
         try {
-            suppressNextAutoUpdateCheck = true
             val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                 putExtra(
                     WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
@@ -2843,35 +2744,30 @@ class MainActivity : AppCompatActivity() {
             }
             startActivity(intent)
         } catch (_: Exception) {
-            suppressNextAutoUpdateCheck = false
             Toast.makeText(this, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun pickImage(requestCode: Int) {
         try {
-            suppressNextAutoUpdateCheck = true
             val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                 type = "image/*"
             }
             @Suppress("DEPRECATION")
             startActivityForResult(Intent.createChooser(intent, getString(R.string.chooser_title)), requestCode)
         } catch (_: Exception) {
-            suppressNextAutoUpdateCheck = false
             Toast.makeText(this, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun pickVideo(requestCode: Int) {
         try {
-            suppressNextAutoUpdateCheck = true
             val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                 type = "video/*"
             }
             @Suppress("DEPRECATION")
             startActivityForResult(Intent.createChooser(intent, getString(R.string.chooser_video_title)), requestCode)
         } catch (_: Exception) {
-            suppressNextAutoUpdateCheck = false
             Toast.makeText(this, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
         }
     }
@@ -2900,7 +2796,7 @@ class MainActivity : AppCompatActivity() {
         serviceStatusText?.text = labelText
     }
 
-    private fun showSettingsMenuDialog(currentThemeMode: Int, currentAppVersion: String) {
+    private fun showSettingsMenuDialog(currentThemeMode: Int) {
         val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
 
         val container = LinearLayout(this).apply {
@@ -2962,20 +2858,12 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener {
                     if (mode != currentThemeMode) {
                         prefs.edit().putInt("app_theme_mode", mode).apply()
-                        suppressNextAutoUpdateCheck = true
                         dialogRef[0]?.dismiss()
                         recreate()
                     }
                 }
             }
             themeBar.addView(pill)
-        }
-
-        val btnCheckUpdate = createSecondaryButton(getString(R.string.btn_check_updates, currentAppVersion)).apply {
-            setOnClickListener {
-                dialogRef[0]?.dismiss()
-                checkForGitHubUpdates(isManualCheck = true)
-            }
         }
 
         val btnFaq = createSecondaryButton(getString(R.string.btn_faq)).apply {
@@ -2985,22 +2873,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val btnDonate = createSecondaryButton(getString(R.string.btn_donate)).apply {
-            setOnClickListener {
-                dialogRef[0]?.dismiss()
-                showDonateDialog()
-            }
-        }
-
         container.addView(titleTv)
         container.addView(themeLabel)
         container.addView(themeBar)
         container.addView(createSpacer(14))
-        container.addView(btnCheckUpdate)
-        container.addView(createSpacer(8))
         container.addView(btnFaq)
-        container.addView(createSpacer(8))
-        container.addView(btnDonate)
 
         val dialog = AlertDialog.Builder(this)
             .setView(container)
@@ -3011,7 +2888,8 @@ class MainActivity : AppCompatActivity() {
         styleThemeDialog(dialog)
     }
 
-    private fun loadLatestCachedCoverForPreview() {
+    private fun loadLocalPreview(cover: Bitmap?) {
+        val generation = ++previewGeneration
         thread {
             var sharpBmp: Bitmap? = null
             var softBlurBmp: Bitmap? = null
@@ -3026,24 +2904,10 @@ class MainActivity : AppCompatActivity() {
             var homePhotoBmp: Bitmap? = null
 
             try {
-                val coversDir = File(cacheDir, "artwork_cache/covers")
-                val latestFile = coversDir.listFiles()
-                    ?.filter { it.isFile && (it.name.endsWith(".jpg", true) || it.name.endsWith(".png", true)) }
-                    ?.maxByOrNull { it.lastModified() }
-
-                if (latestFile != null) {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(latestFile.absolutePath, bounds)
-                    var sample = 1
-                    val maxDim = max(bounds.outWidth, bounds.outHeight)
-                    while (maxDim / sample > 480) {
-                        sample *= 2
-                    }
-                    val opts = BitmapFactory.Options().apply {
-                        inSampleSize = sample
-                        inPreferredConfig = Bitmap.Config.ARGB_8888
-                    }
-                    sharpBmp = BitmapFactory.decodeFile(latestFile.absolutePath, opts)
+                if (cover != null && !cover.isRecycled) {
+                    val scale = min(1f, 480f / max(cover.width, cover.height))
+                    val resized = Bitmap.createScaledBitmap(cover, max(1, (cover.width * scale).toInt()), max(1, (cover.height * scale).toInt()), true)
+                    sharpBmp = resized.copy(Bitmap.Config.ARGB_8888, false)
                     if (sharpBmp != null) {
                         softBlurBmp = createSoftPreviewBlur(sharpBmp)
                         heavyBlurBmp = createFastPreviewBlur(sharpBmp)
@@ -3090,7 +2954,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Throwable) {}
 
             runOnUiThread {
-                if (!isFinishing && !isDestroyed) {
+                if (generation == previewGeneration && !isFinishing && !isDestroyed) {
                     livePreviewStage?.setArtwork(
                         sharpBmp,
                         softBlurBmp,
@@ -3587,7 +3451,10 @@ class MainActivity : AppCompatActivity() {
             invalidate()
         }
 
+        private var directArt = true
+
         fun updateParams(
+            directArt: Boolean,
             lockTopOffsetPercent: Int,
             homeTopOffsetPercent: Int,
             lockBlurPercent: Int,
@@ -3609,6 +3476,7 @@ class MainActivity : AppCompatActivity() {
             homeBlurBrightnessPercent: Int,
             lockscreenOnlyMode: Boolean
         ) {
+            this.directArt = directArt
             lockTopOffsetFrac = lockTopOffsetPercent.coerceIn(0, 60) / 100f
             homeTopOffsetFrac = homeTopOffsetPercent.coerceIn(0, 60) / 100f
             lockBlurFrac = lockBlurPercent.coerceIn(20, 100) / 100f
@@ -3858,6 +3726,26 @@ class MainActivity : AppCompatActivity() {
 
             val realSharp = sharpCoverBitmap
             val realBlur = blurredCoverBitmap
+
+            if (directArt && !(isHomePreview && lockscreenOnlyMode)) {
+                canvas.drawColor(Color.BLACK)
+                if (realSharp != null && !realSharp.isRecycled) {
+                    val scale = min(pw / realSharp.width, ph / realSharp.height)
+                    val dx = (pw - realSharp.width * scale) / 2
+                    val dy = (ph - realSharp.height * scale) / 2
+                    bitmapPaint.colorFilter = null
+                    bitmapPaint.alpha = 255
+                    canvas.drawBitmap(realSharp, null, RectF(px + dx, py + dy, rect.right - dx, rect.bottom - dy), bitmapPaint)
+                } else {
+                    val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.LTGRAY
+                        textAlign = Paint.Align.CENTER
+                        textSize = min(11f * density, pw / 11f)
+                    }
+                    canvas.drawText(context.getString(R.string.preview_waiting), rect.centerX(), rect.centerY(), hint)
+                }
+                return
+            }
 
             val activeBlurFrac = if (isHomePreview) homeBlurFrac else lockBlurFrac
             val blurSoftness = getEffectiveBlurCurve(activeBlurFrac)
@@ -4475,14 +4363,6 @@ class MainActivity : AppCompatActivity() {
                     excluded.sorted().forEach { put(it) }
                 }
 
-                val savedMode = if (prefs.contains("search_mode")) {
-                    prefs.getInt("search_mode", 0).coerceIn(0, 2)
-                } else if (prefs.getBoolean("offline_only_mode", false)) {
-                    2
-                } else {
-                    0
-                }
-
                 val savedTopOffset = prefs.getInt("top_offset_percent", 20)
                 val savedHomeTopOffset = if (prefs.contains("home_top_offset_percent")) {
                     prefs.getInt("home_top_offset_percent", savedTopOffset)
@@ -4505,6 +4385,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val root = JSONObject().apply {
+                    put(BlurVideoWallpaperService.KEY_DIRECT_ART, prefs.getBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true))
                     put("app", "MusicWallpaper")
                     put("schema_version", 11)
                     put("app_theme_mode", prefs.getInt("app_theme_mode", 0))
@@ -4546,12 +4427,9 @@ class MainActivity : AppCompatActivity() {
                     )
                     put("lockscreen_only_mode", prefs.getBoolean("lockscreen_only_mode", false))
                     put("home_use_album_blur", prefs.getBoolean("home_use_album_blur", false))
-                    put("search_mode", savedMode)
-                    put("offline_only_mode", savedMode == 2)
                     put("wifi_only_animated", prefs.getBoolean("wifi_only_animated", false))
                     put("pause_on_battery_saver", prefs.getBoolean("pause_on_battery_saver", true))
                     put("pixel_dynamic_colors", prefs.getBoolean("pixel_dynamic_colors", false))
-                    put("update_notifications_enabled", prefs.getBoolean("update_notifications_enabled", false))
                     put("excluded_packages", excludedArray)
                 }
 
@@ -4573,7 +4451,7 @@ class MainActivity : AppCompatActivity() {
     private fun importSettingsFromUri(uri: Uri) {
         thread {
             try {
-                val rawText = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                val rawText = contentResolver.openInputStream(uri)?.use { it.readBounded(256 * 1024).toString(Charsets.UTF_8) }
                     ?: throw IllegalStateException("InputStream null")
 
                 val json = JSONObject(rawText)
@@ -4585,8 +4463,12 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-                val editor = prefs.edit()
+                // A backup can change exclusions. Require a new opt-in before sharing any media.
+                val editor = prefs.edit().remove(ArtworkPolicy.MODE_KEY)
 
+                if (json.has(BlurVideoWallpaperService.KEY_DIRECT_ART)) {
+                    editor.putBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, json.optBoolean(BlurVideoWallpaperService.KEY_DIRECT_ART, true))
+                }
                 if (json.has("app_theme_mode")) {
                     editor.putInt("app_theme_mode", json.optInt("app_theme_mode", 0).coerceIn(0, 2))
                 }
@@ -4734,16 +4616,6 @@ class MainActivity : AppCompatActivity() {
                 editor.putBoolean("home_use_album_blur", importedHomeBlur)
                 editor.putBoolean("lockscreen_only_mode", importedLockOnly)
 
-                if (json.has("search_mode")) {
-                    val importedMode = json.optInt("search_mode", 0).coerceIn(0, 2)
-                    editor.putInt("search_mode", importedMode)
-                    editor.putBoolean("offline_only_mode", importedMode == 2)
-                } else if (json.has("offline_only_mode")) {
-                    val isOff = json.optBoolean("offline_only_mode", false)
-                    editor.putInt("search_mode", if (isOff) 2 else 0)
-                    editor.putBoolean("offline_only_mode", isOff)
-                }
-
                 if (json.has("wifi_only_animated")) {
                     editor.putBoolean("wifi_only_animated", json.optBoolean("wifi_only_animated", false))
                 }
@@ -4752,10 +4624,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (json.has("pixel_dynamic_colors")) {
                     editor.putBoolean("pixel_dynamic_colors", json.optBoolean("pixel_dynamic_colors", false))
-                }
-                if (json.has("update_notifications_enabled")) {
-                    val wantNotif = json.optBoolean("update_notifications_enabled", false) && hasPostNotificationsPermission()
-                    editor.putBoolean("update_notifications_enabled", wantNotif)
                 }
 
                 val excludedJson = json.optJSONArray("excluded_packages")
@@ -4773,7 +4641,6 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     notifySettingsChanged()
                     Toast.makeText(this, getString(R.string.toast_import_success), Toast.LENGTH_SHORT).show()
-                    suppressNextAutoUpdateCheck = true
                     recreate()
                 }
             } catch (_: Throwable) {
@@ -4782,165 +4649,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun hasPostNotificationsPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-    }
-
-    private fun syncUpdateNotificationToggle() {
-        val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-        val enabledInPrefs = prefs.getBoolean("update_notifications_enabled", false)
-        if (enabledInPrefs && !hasPostNotificationsPermission()) {
-            prefs.edit().putBoolean("update_notifications_enabled", false).apply()
-            updateNotifySwitch?.setChecked(false, animate = false)
-            notifySettingsChanged()
-        } else {
-            updateNotifySwitch?.setChecked(enabledInPrefs, animate = false)
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == requestPostNotificationsCode) {
-            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-            if (granted) {
-                prefs.edit().putBoolean("update_notifications_enabled", true).apply()
-                updateNotifySwitch?.setChecked(true, animate = true)
-                notifySettingsChanged()
-            } else {
-                prefs.edit().putBoolean("update_notifications_enabled", false).apply()
-                updateNotifySwitch?.setChecked(false, animate = true)
-                Toast.makeText(this, getString(R.string.toast_notif_perm_denied), Toast.LENGTH_SHORT).show()
-                notifySettingsChanged()
-            }
-        }
-    }
-
-    private fun showDonateDialog() {
-        val isPortuguese = Locale.getDefault().language.equals("pt", ignoreCase = true)
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(22), dp(22), dp(8))
-        }
-
-        val titleTv = TextView(this).apply {
-            text = getString(R.string.donate_dialog_title)
-            setTextColor(palette.primaryText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setPadding(0, 0, 0, dp(10))
-        }
-
-        val msgTv = TextView(this).apply {
-            text = getString(R.string.donate_dialog_msg)
-            setTextColor(palette.bodyText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-            setLineSpacing(dp(2).toFloat(), 1.15f)
-            setPadding(0, 0, 0, dp(16))
-        }
-
-        val btnPaypal = Button(this).apply {
-            text = getString(R.string.btn_donate_paypal)
-            isAllCaps = false
-            setTextColor(palette.accentOnPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            background = GradientDrawable().apply {
-                setColor(palette.accent)
-                cornerRadius = dp(12).toFloat()
-            }
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            setOnClickListener {
-                try {
-                    suppressNextAutoUpdateCheck = true
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(paypalDonateUrl)))
-                } catch (_: Exception) {
-                    suppressNextAutoUpdateCheck = false
-                    Toast.makeText(this@MainActivity, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-        container.addView(titleTv)
-        container.addView(msgTv)
-        container.addView(btnPaypal)
-
-        if (isPortuguese) {
-            val pixCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = GradientDrawable().apply {
-                    setColor(palette.diagBg)
-                    cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), palette.diagStroke)
-                }
-            }
-
-            val pixTitleTv = TextView(this).apply {
-                text = getString(R.string.donate_pix_title)
-                setTextColor(palette.accent)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setPadding(0, 0, 0, dp(6))
-            }
-
-            val pixKeyTv = TextView(this).apply {
-                text = pixDonateKey
-                setTextColor(palette.diagText)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = Typeface.MONOSPACE
-                setTextIsSelectable(true)
-                setPadding(0, 0, 0, dp(10))
-            }
-
-            val btnCopyPix = Button(this).apply {
-                text = getString(R.string.btn_copy_pix)
-                isAllCaps = false
-                setTextColor(palette.accent)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                background = GradientDrawable().apply {
-                    setColor(palette.adbBtnBg)
-                    cornerRadius = dp(10).toFloat()
-                    setStroke(dp(1), palette.adbBtnStroke)
-                }
-                setPadding(dp(12), dp(9), dp(12), dp(9))
-                setOnClickListener {
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("MusicWallpaper Pix", pixDonateKey))
-                    Toast.makeText(this@MainActivity, getString(R.string.toast_pix_copied), Toast.LENGTH_SHORT).show()
-                }
-            }
-
-            pixCard.addView(pixTitleTv)
-            pixCard.addView(pixKeyTv)
-            pixCard.addView(btnCopyPix)
-
-            container.addView(createSpacer(14))
-            container.addView(pixCard)
-        }
-
-        val dialog = AlertDialog.Builder(this)
-            .setView(container)
-            .setPositiveButton(getString(R.string.btn_done)) { d, _ -> d.dismiss() }
-            .create()
-
-        dialog.show()
-        styleThemeDialog(dialog)
     }
 
     private fun updateCacheSizeUI() {
@@ -5030,35 +4738,6 @@ class MainActivity : AppCompatActivity() {
             itemCard.addView(qTv)
             itemCard.addView(aTv)
 
-            if (index == 3) {
-                val btnCopyAdb = Button(this).apply {
-                    text = getString(R.string.btn_copy_adb)
-                    isAllCaps = false
-                    setTextColor(palette.accent)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                    background = GradientDrawable().apply {
-                        setColor(palette.adbBtnBg)
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), palette.adbBtnStroke)
-                    }
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = dp(10)
-                    }
-                    setOnClickListener {
-                        val adbCommands = "adb shell appops set com.lucasvinicius.musicwallpaper2 ACCESS_RESTRICTED_SETTINGS allow\n" +
-                                "adb shell cmd notification allow_listener com.lucasvinicius.musicwallpaper2/com.lucasvinicius.musicwallpaper2.MusicNotificationListener"
-                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("MusicWallpaper ADB", adbCommands))
-                        Toast.makeText(this@MainActivity, getString(R.string.toast_adb_copied), Toast.LENGTH_SHORT).show()
-                    }
-                }
-                itemCard.addView(btnCopyAdb)
-            }
-
             listContainer.addView(itemCard)
             if (index < faqItems.lastIndex) {
                 listContainer.addView(createSpacer(10))
@@ -5092,90 +4771,22 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         try {
-            val filter = IntentFilter("com.lucasvinicius.musicwallpaper2.ACTION_DEBUG_METADATA_UPDATED")
-            ContextCompat.registerReceiver(this, debugUpdateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            val filter = IntentFilter("com.lucasvinicius.musicwallpaper2.ACTION_ARTWORK_CHANGED")
+            ContextCompat.registerReceiver(this, artworkReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Throwable) {}
 
-        if (suppressNextAutoUpdateCheck) {
-            suppressNextAutoUpdateCheck = false
-        } else {
-            checkForGitHubUpdates(isManualCheck = false)
-        }
+    }
+
+    override fun onPause() {
+        localPreview.stop()
+        super.onPause()
     }
 
     override fun onStop() {
         super.onStop()
         try {
-            unregisterReceiver(debugUpdateReceiver)
+            unregisterReceiver(artworkReceiver)
         } catch (_: Throwable) {}
-    }
-
-    override fun onDestroy() {
-        activeUpdateDialog?.dismiss()
-        activeUpdateDialog = null
-        super.onDestroy()
-    }
-
-    private fun updateDiagnosticUI() {
-        val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-        var pkg = prefs.getString("debug_last_pkg", "") ?: ""
-        var rawTitle = prefs.getString("debug_raw_title", "") ?: ""
-        var rawArtist = prefs.getString("debug_raw_artist", "") ?: ""
-        var rawAlbum = prefs.getString("debug_raw_album", "") ?: ""
-        var parsedArtist = prefs.getString("debug_parsed_artist", "") ?: ""
-        var parsedAlbum = prefs.getString("debug_parsed_album", "") ?: ""
-        var parsedTitle = prefs.getString("debug_parsed_title", "") ?: ""
-        var resultStatus = prefs.getString("debug_result_status", "") ?: ""
-
-        if (isNotificationListenerEnabled()) {
-            try {
-                val excluded = prefs.getStringSet("excluded_packages", emptySet()) ?: emptySet()
-                val cn = ComponentName(this, MusicNotificationListener::class.java)
-                val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-                val active = msm.getActiveSessions(cn).firstOrNull {
-                    it.packageName !in excluded && it.playbackState?.state == PlaybackState.STATE_PLAYING
-                }
-                if (active != null && active.metadata != null) {
-                    val m = active.metadata!!
-                    val liveTitle = (m.getString(MediaMetadata.METADATA_KEY_TITLE)
-                        ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "").trim()
-                    val liveArtist = (m.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                        ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-                        ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: "").trim()
-                    val liveAlbum = (m.getString(MediaMetadata.METADATA_KEY_ALBUM)
-                        ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION) ?: "").trim()
-
-                    if (pkg.isEmpty() || (liveTitle.isNotEmpty() && liveTitle != rawTitle)) {
-                        pkg = active.packageName
-                        rawTitle = liveTitle
-                        rawArtist = liveArtist
-                        rawAlbum = liveAlbum
-                        if (parsedTitle.isEmpty()) parsedTitle = liveTitle
-                        if (parsedArtist.isEmpty()) parsedArtist = liveArtist
-                        if (parsedAlbum.isEmpty()) parsedAlbum = liveAlbum
-                        if (resultStatus.isEmpty()) resultStatus = "Active in MediaSession"
-                    }
-                }
-            } catch (_: Throwable) {}
-        }
-
-        if (pkg.isEmpty() && rawTitle.isEmpty() && rawArtist.isEmpty()) {
-            diagBodyTv?.text = getString(R.string.diag_box_empty)
-            return
-        }
-
-        val info = buildString {
-            appendLine("App: $pkg")
-            appendLine("Raw Title : \"$rawTitle\"")
-            appendLine("Raw Artist: \"$rawArtist\"")
-            appendLine("Raw Album : \"$rawAlbum\"")
-            appendLine("Parsed    : Art=\"$parsedArtist\" | Alb=\"$parsedAlbum\" | Trk=\"$parsedTitle\"")
-            if (resultStatus.isNotEmpty()) {
-                append("Status    : $resultStatus")
-            }
-        }.trimEnd()
-
-        diagBodyTv?.text = info
     }
 
     private fun showRestrictedSettingsHelpDialog() {
@@ -5207,13 +4818,11 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(getString(R.string.btn_done), null)
             .setPositiveButton(getString(R.string.btn_open_app_info)) { _, _ ->
                 try {
-                    suppressNextAutoUpdateCheck = true
                     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                         data = Uri.fromParts("package", packageName, null)
                     }
                     startActivity(intent)
                 } catch (_: Exception) {
-                    suppressNextAutoUpdateCheck = false
                     Toast.makeText(this, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
                 }
             }
@@ -5245,153 +4854,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Throwable) {
             "1.0"
         }
-    }
-
-    private fun checkForGitHubUpdates(isManualCheck: Boolean) {
-        if (activeUpdateDialog?.isShowing == true) return
-        if (isUpdateCheckInProgress && !isManualCheck) return
-        isUpdateCheckInProgress = true
-
-        val currentVersion = getInstalledVersionName()
-        thread {
-            try {
-                val url = URL("https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "MusicWallpaper-Android")
-                }
-
-                if (conn.responseCode in 200..299) {
-                    val json = JSONObject(conn.inputStream.bufferedReader().readText())
-                    val latestTag = json.optString("tag_name", "").removePrefix("v").removePrefix("V").trim()
-                    val releaseUrl = json.optString("html_url", "https://github.com/$githubOwner/$githubRepo/releases")
-                    val releaseNotes = json.optString("body", "").trim()
-
-                    var downloadUrl = releaseUrl
-                    val assets = json.optJSONArray("assets")
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val assetObj = assets.getJSONObject(i)
-                            val browserUrl = assetObj.optString("browser_download_url", "")
-                            if (browserUrl.endsWith(".apk", ignoreCase = true)) {
-                                downloadUrl = browserUrl
-                                break
-                            }
-                        }
-                    }
-
-                    if (latestTag.isNotEmpty() && isNewerVersion(currentVersion, latestTag)) {
-                        runOnUiThread {
-                            if (isFinishing || isDestroyed || activeUpdateDialog?.isShowing == true) return@runOnUiThread
-                            val fullNotes = releaseNotes.ifEmpty { "Melhorias de desempenho e estabilidade." }
-
-                            val dialogContainer = LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                setPadding(dp(22), dp(22), dp(22), dp(8))
-                            }
-
-                            val titleTv = TextView(this).apply {
-                                text = getString(R.string.update_dialog_title, latestTag)
-                                setTextColor(palette.primaryText)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                                setPadding(0, 0, 0, dp(12))
-                            }
-
-                            val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.48f).toInt()
-                                .coerceIn(dp(220), dp(460))
-
-                            val msgScroll = object : ScrollView(this) {
-                                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                                    val constrainedSpec = MeasureSpec.makeMeasureSpec(maxScrollHeight, MeasureSpec.AT_MOST)
-                                    super.onMeasure(widthMeasureSpec, constrainedSpec)
-                                }
-                            }.apply {
-                                isVerticalScrollBarEnabled = true
-                                isScrollbarFadingEnabled = false
-                                layoutParams = LinearLayout.LayoutParams(
-                                    LinearLayout.LayoutParams.MATCH_PARENT,
-                                    LinearLayout.LayoutParams.WRAP_CONTENT
-                                )
-                            }
-
-                            val msgTv = TextView(this).apply {
-                                text = getString(R.string.update_dialog_msg, fullNotes)
-                                setTextColor(palette.bodyText)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                                setLineSpacing(dp(2).toFloat(), 1.15f)
-                                setPadding(0, 0, dp(8), dp(4))
-                            }
-
-                            msgScroll.addView(msgTv)
-                            dialogContainer.addView(titleTv)
-                            dialogContainer.addView(msgScroll)
-
-                            val dialog = AlertDialog.Builder(this)
-                                .setView(dialogContainer)
-                                .setNegativeButton(getString(R.string.btn_later)) { d, _ ->
-                                    d.dismiss()
-                                }
-                                .setPositiveButton(getString(R.string.btn_download_update)) { _, _ ->
-                                    try {
-                                        suppressNextAutoUpdateCheck = true
-                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
-                                    } catch (_: Exception) {
-                                        suppressNextAutoUpdateCheck = false
-                                        Toast.makeText(this, getString(R.string.toast_error_generic), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                                .create()
-
-                            dialog.setOnDismissListener {
-                                if (activeUpdateDialog === dialog) {
-                                    activeUpdateDialog = null
-                                }
-                            }
-                            activeUpdateDialog = dialog
-                            dialog.show()
-                            styleThemeDialog(dialog)
-                        }
-                    } else if (isManualCheck) {
-                        runOnUiThread {
-                            Toast.makeText(this, getString(R.string.toast_up_to_date, currentVersion), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                } else if (isManualCheck) {
-                    runOnUiThread {
-                        Toast.makeText(this, getString(R.string.toast_update_check_error), Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (_: Throwable) {
-                if (isManualCheck) {
-                    runOnUiThread {
-                        Toast.makeText(this, getString(R.string.toast_update_check_error), Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } finally {
-                isUpdateCheckInProgress = false
-            }
-        }
-    }
-
-    private fun isNewerVersion(current: String, latest: String): Boolean {
-        val cleanCurr = current.replace(Regex("[^0-9.]"), "")
-        val cleanLate = latest.replace(Regex("[^0-9.]"), "")
-        if (cleanCurr.isEmpty() || cleanLate.isEmpty()) return false
-
-        val currParts = cleanCurr.split(".").map { it.toIntOrNull() ?: 0 }
-        val lateParts = cleanLate.split(".").map { it.toIntOrNull() ?: 0 }
-        val maxLen = max(currParts.size, lateParts.size)
-
-        for (i in 0 until maxLen) {
-            val c = currParts.getOrElse(i) { 0 }
-            val l = lateParts.getOrElse(i) { 0 }
-            if (l > c) return true
-            if (l < c) return false
-        }
-        return false
     }
 
     private fun showCropDialogForUri(uri: Uri, targetFileName: String) {
@@ -5729,7 +5191,7 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     updatePhotoStatusUI()
-                    loadLatestCachedCoverForPreview()
+                    localPreview.refresh()
                     Toast.makeText(this, getString(R.string.toast_photo_saved), Toast.LENGTH_SHORT).show()
                     sendBroadcast(Intent("com.lucasvinicius.musicwallpaper2.ACTION_DEFAULT_WALLPAPER_UPDATED").apply {
                         setPackage(packageName)
@@ -5893,7 +5355,7 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     updatePhotoStatusUI()
-                    loadLatestCachedCoverForPreview()
+                    localPreview.refresh()
                     Toast.makeText(this, getString(R.string.toast_video_saved), Toast.LENGTH_SHORT).show()
                     sendBroadcast(Intent("com.lucasvinicius.musicwallpaper2.ACTION_DEFAULT_WALLPAPER_UPDATED").apply {
                         setPackage(packageName)
@@ -5909,9 +5371,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showExcludedAppsDialog() {
+    private fun showPlayerSelectionDialog() {
         val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-        val excludedSet = (prefs.getStringSet("excluded_packages", emptySet()) ?: emptySet()).toMutableSet()
+        val policy = PlayerPolicy.read(prefs)
+        val selectionKey = PlayerPolicy.listKey(policy.allowOnly)
+        val selected = policy.packages.toMutableSet()
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5920,7 +5384,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val titleTv = TextView(this).apply {
-            text = getString(R.string.dialog_excluded_title)
+            text = getString(if (policy.allowOnly) R.string.allowed_players else R.string.dialog_excluded_title)
             setTextColor(palette.primaryText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -5977,7 +5441,7 @@ class MainActivity : AppCompatActivity() {
                         icon = pm.getApplicationIcon(appInfo)
                     )
                 }
-                .sortedWith(compareByDescending<AppItem> { excludedSet.contains(it.packageName) }.thenBy { it.name.lowercase() })
+                .sortedWith(compareByDescending<AppItem> { selected.contains(it.packageName) }.thenBy { it.name.lowercase() })
 
             val filteredApps = allApps.toMutableList()
 
@@ -6019,7 +5483,7 @@ class MainActivity : AppCompatActivity() {
                         textCol.addView(pkgTv)
 
                         val checkBox = CheckBox(context).apply {
-                            isChecked = excludedSet.contains(item.packageName)
+                            isChecked = selected.contains(item.packageName)
                             buttonTintList = ColorStateList.valueOf(palette.accent)
                             isClickable = false
                             isFocusable = false
@@ -6033,12 +5497,13 @@ class MainActivity : AppCompatActivity() {
                             val nowChecked = !checkBox.isChecked
                             checkBox.isChecked = nowChecked
                             if (nowChecked) {
-                                excludedSet.add(item.packageName)
+                                selected.add(item.packageName)
                             } else {
-                                excludedSet.remove(item.packageName)
+                                selected.remove(item.packageName)
                             }
-                            prefs.edit().putStringSet("excluded_packages", HashSet(excludedSet)).apply()
-                            updateExcludedButtonCount()
+                            prefs.edit().putStringSet(selectionKey, HashSet(selected)).apply()
+                            localPreview.refresh()
+                            updatePlayerButtonCount()
                             notifySettingsChanged()
                         }
 
@@ -6068,10 +5533,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateExcludedButtonCount() {
+    private fun updatePlayerButtonCount() {
         val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
-        val count = prefs.getStringSet("excluded_packages", emptySet())?.size ?: 0
-        btnExcludedApps?.text = getString(R.string.btn_excluded_apps, count)
+        val policy = PlayerPolicy.read(prefs)
+        val label = if (policy.allowOnly) R.string.allowed_count else R.string.btn_excluded_apps
+        btnPlayerSelection?.text = getString(label, policy.packages.size)
     }
 
     private fun notifySettingsChanged() {
@@ -6082,20 +5548,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        localPreview.start()
         updatePermissionStatusUI()
         updateServiceStatusUI()
-        syncUpdateNotificationToggle()
         updatePhotoStatusUI()
-        updateExcludedButtonCount()
-        updateDiagnosticUI()
+        updatePlayerButtonCount()
         updateCacheSizeUI()
-        loadLatestCachedCoverForPreview()
     }
 
     private fun isNotificationListenerEnabled(): Boolean {
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
-        val cn = ComponentName(this, MusicNotificationListener::class.java).flattenToString()
-        return flat.contains(cn)
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        return manager.isNotificationListenerAccessGranted(ComponentName(this, MusicNotificationListener::class.java))
     }
 
     private fun updatePermissionStatusUI() {
@@ -6167,7 +5630,7 @@ class MainActivity : AppCompatActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == Activity.RESULT_OK) {
-            val uri = data?.data ?: return
+            val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
             when (requestCode) {
                 pickLockscreenImageRequest -> showCropDialogForUri(uri, "default_wallpaper.png")
                 pickLockscreenVideoRequest -> saveVideoWallpaperFromUri(

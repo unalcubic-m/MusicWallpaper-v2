@@ -19,6 +19,6 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.lucasvinicius.musicwallpaper2", appContext.packageName)
+        assertEquals("com.lucasvinicius.musicwallpaper2.personal", appContext.packageName)
     }
 }

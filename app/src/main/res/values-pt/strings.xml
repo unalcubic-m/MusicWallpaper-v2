@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MusicWallpaper</string>
+    <string name="app_name">MusicWallpaper Personal</string>
     <string name="app_subtitle">Capas Animadas na Tela de Bloqueio</string>
 
     <string name="preview_section_label">PRÉVIA AO VIVO</string>
@@ -61,21 +61,14 @@
     <string name="theme_dark">Escuro</string>
 
     <string name="card_perm_title">Detecção de Música</string>
-    <string name="card_perm_desc">Detecta mídias tocando em qualquer app do celular. Use a lista de exceção para ignorar apps específicos (como YouTube ou navegadores).</string>
+    <string name="card_perm_desc">O Android concede acesso amplo às notificações. Este app usa o acesso apenas para detectar sessões de mídia e obter capas e dados das faixas. Use a lista de exclusões para ignorar apps.</string>
     <string name="perm_status_ok">● Permissão Concedida</string>
     <string name="perm_status_missing">● Permissão Pendente</string>
     <string name="btn_grant_perm">Configurar Permissão</string>
     <string name="btn_restricted_help">⚠️ Permissão bloqueada (Android 13+)? Veja como liberar</string>
     <string name="restricted_help_title">Liberar Configuração Restrita (Android 13+)</string>
-    <string name="restricted_help_msg">Ao instalar o APK fora da Play Store, o Android bloqueia o Acesso a Notificações por padrão:\n\n1. Toque primeiro em \"Configurar Permissão\" e toque em MusicWallpaper (aparecerá o aviso de Configuração Restrita — toque em OK).\n\n2. Toque no botão \"Abrir Informações do App\" abaixo, vá nos 3 pontinhos (⋮) no canto superior direito e selecione \"Permitir configurações restritas\".\n\n3. Volte aqui e ative em \"Configurar Permissão\" normalmente!</string>
+    <string name="restricted_help_msg">O acesso às notificações é sensível. Verifique o APK antes de conceder acesso. Em alguns aparelhos, o menu de informações do app oferece Permitir configurações restritas. Respeite as restrições do aparelho.</string>
     <string name="btn_open_app_info">Abrir Informações do App</string>
-    <string name="chk_update_notif_title">Avisar quando houver nova atualização</string>
-    <string name="chk_update_notif_desc">Verifica o GitHub a cada 12 horas em segundo plano e envia apenas uma notificação por nova versão.</string>
-    <string name="toast_notif_perm_denied">Permissão de notificação negada. Os avisos foram desativados.</string>
-    <string name="notif_channel_updates_name">Atualizações do App</string>
-    <string name="notif_channel_updates_desc">Avisa uma única vez quando uma nova versão do MusicWallpaper sair no GitHub.</string>
-    <string name="notif_update_title">🚀 MusicWallpaper v%1$s disponível!</string>
-    <string name="notif_update_body">Toque para baixar o novo APK direto do GitHub.</string>
     <string name="btn_excluded_apps">Apps Ignorados (%1$d)</string>
     <string name="dialog_excluded_title">Escolha os Apps para Ignorar</string>
     <string name="search_apps_hint">Pesquisar aplicativo...</string>
@@ -85,9 +78,9 @@
     <string name="search_mode_online">Online</string>
     <string name="search_mode_auto">Auto</string>
     <string name="search_mode_offline">Offline</string>
-    <string name="search_mode_desc_online">Busca sempre online por capas animadas oficiais (.m3u8) e artes em alta resolução.</string>
-    <string name="search_mode_desc_auto">Modo inteligente: exibe imediatamente a capa do player ao trocar de música e atualiza para a capa oficial online assim que carregar (mantém a local em redes lentas).</string>
-    <string name="search_mode_desc_offline">100% Offline: ignora buscas online e usa exclusivamente a arte local enviada pela notificação do player.</string>
+    <string name="search_mode_desc_online">Busca na Apple capas animadas e em alta resolução.</string>
+    <string name="search_mode_desc_auto">Exibe a capa local e depois busca uma versão melhor na Apple.</string>
+    <string name="search_mode_desc_offline">Padrão. Usa a capa local do player, sem buscas online.</string>
 
     <string name="chk_wifi_only_title">Capas animadas apenas no Wi-Fi</string>
     <string name="chk_wifi_only_desc">Economiza dados móveis usando capas estáticas no 4G/5G e reproduzindo vídeos .m3u8 somente conectado ao Wi-Fi.</string>
@@ -106,11 +99,6 @@
     <string name="btn_clear_cache">🗑️ Limpar Cache de Capas (%1$s)</string>
     <string name="toast_cache_cleared">Cache de capas limpo com sucesso!</string>
 
-    <string name="diag_header_collapsed">🔍 Diagnóstico de Mídia ▾</string>
-    <string name="diag_header_expanded">🔍 Diagnóstico de Mídia ▴</string>
-    <string name="diag_copy_hint">Toque no texto abaixo para copiar os metadados</string>
-    <string name="diag_box_empty">Nenhuma música detectada ainda. Coloque uma música para tocar para inspecionar os metadados enviados pelo player.</string>
-    <string name="toast_diag_copied">Metadados de diagnóstico copiados!</string>
     <string name="btn_reload_current_track">🔄 Recarregar capa desta música</string>
     <string name="toast_reload_current_track_started">Cache da faixa atual limpo. Buscando nova capa…</string>
 
@@ -176,7 +164,7 @@
     <string name="chk_clock_gradient_title">Sombra Superior (Relógio)</string>
     <string name="chk_clock_gradient_desc">Apenas na Tela de Bloqueio. Aplica um degradê suave no topo para melhorar a leitura do relógio em capas claras.</string>
     <string name="chk_bottom_gradient_title">Sombra Inferior (Rodapé)</string>
-    <string name="chk_bottom_gradient_desc">Apenas na Tela de Bloqueio. Aplica um degradê suave nos 15% inferiores para atalhos e digital.</string>
+    <string name="chk_bottom_gradient_desc" formatted="false">Apenas na Tela de Bloqueio. Aplica um degradê suave nos 15% inferiores para atalhos e digital.</string>
     <string name="chk_tinted_gradients_title">Tingir Sombras (Estilo iOS)</string>
     <string name="chk_tinted_gradients_desc">Apenas na Tela de Bloqueio. Usa tons da capa nas bordas em vez de preto puro.</string>
     <string name="chk_film_grain_title">Textura Granulada (Film Grain)</string>
@@ -204,7 +192,7 @@
     <string name="btn_import_settings">📥 Importar (.json)</string>
     <string name="toast_export_success">Configurações exportadas com sucesso!</string>
     <string name="toast_export_error">Não foi possível exportar as configurações.</string>
-    <string name="toast_import_success">Configurações importadas com sucesso!</string>
+    <string name="toast_import_success">Configurações importadas. Busca de capas em Offline.</string>
     <string name="toast_import_error">Arquivo de configurações inválido ou corrompido.</string>
 
     <string name="crop_dialog_title">Ajustar Papel de Parede</string>
@@ -212,26 +200,8 @@
     <string name="btn_save_crop">Salvar Papel de Parede</string>
     <string name="btn_cancel">Cancelar</string>
 
-    <string name="btn_check_updates">Verificar Atualizações (v%1$s)</string>
-    <string name="update_dialog_title">🚀 Nova Atualização Disponível (v%1$s)</string>
-    <string name="update_dialog_msg">Uma nova versão do MusicWallpaper foi lançada no GitHub!\n\n%1$s</string>
-    <string name="btn_download_update">Baixar APK</string>
-    <string name="btn_later">Depois</string>
-    <string name="toast_up_to_date">Você já está na versão mais recente (v%1$s)!</string>
-    <string name="toast_update_check_error">Não foi possível consultar o GitHub agora.</string>
-
     <string name="btn_faq">❓ Perguntas Frequentes (FAQ)</string>
     <string name="faq_dialog_title">❓ Perguntas Frequentes (FAQ)</string>
-    <string name="btn_copy_adb">📋 Copiar Comandos ADB</string>
-    <string name="toast_adb_copied">Comandos ADB copiados!</string>
-
-    <string name="btn_donate">☕ Apoiar o Projeto</string>
-    <string name="donate_dialog_title">☕ Apoiar o MusicWallpaper</string>
-    <string name="donate_dialog_msg">O MusicWallpaper é totalmente gratuito, open-source e sem anúncios. Se você curte o app e quiser pagar um café para ajudar a manter as atualizações, qualquer apoio é muito bem-vindo!</string>
-    <string name="btn_donate_paypal">💙 Doar via PayPal</string>
-    <string name="donate_pix_title">Pix (Brasil — Chave Aleatória)</string>
-    <string name="btn_copy_pix">📋 Copiar Chave Pix</string>
-    <string name="toast_pix_copied">Chave Pix copiada!</string>
 
     <string name="faq_q1">1. Como mantenho a última capa do álbum na Tela de Bloqueio sem que ela permaneça na Tela Inicial?</string>
     <string name="faq_a1">Ative \"Manter última capa quando a música parar\" e também \"Exibir música apenas na Tela de Bloqueio\". Escolha a foto fixa desejada para a Tela Inicial e aplique o MusicWallpaper em \"Tela inicial e tela de bloqueio\". Assim, a última capa continua ativa só na Tela de Bloqueio mesmo após a música parar.</string>
@@ -243,17 +213,26 @@
     <string name="faq_a3">Não. Essa opção é apenas para aparelhos que não permitem aplicar papéis de parede animados exclusivamente na Tela de Bloqueio. Se o seu celular já permite aplicar só na Tela de Bloqueio, deixe essa chave desativada.</string>
 
     <string name="faq_q4">4. O Android bloqueou o Acesso a Notificações com \"Configuração restrita\". Como liberar?</string>
-    <string name="faq_a4">No Android 13+, APKs instalados fora da Play Store têm essa permissão bloqueada por padrão.\n\nOpção A — Pelo celular:\n1. Toque em \"Configurar Permissão\" e selecione MusicWallpaper (toque em OK no aviso).\n2. Abra Informações do App, toque nos 3 pontinhos (⋮) no canto superior direito e escolha \"Permitir configurações restritas\".\n3. Volte e ative o MusicWallpaper normalmente.\n\nOpção B — Via ADB (PC ou Shizuku/Termux):\nadb shell appops set com.lucasvinicius.musicwallpaper2 ACCESS_RESTRICTED_SETTINGS allow\n\nadb shell cmd notification allow_listener com.lucasvinicius.musicwallpaper2/com.lucasvinicius.musicwallpaper2.MusicNotificationListener</string>
+    <string name="faq_a4">Só conceda acesso às notificações se confiar nesta versão. O Android pode restringir apps instalados por APK. Consulte as informações do app nas configurações.</string>
 
     <string name="faq_q5">5. Como evitar que vídeos do YouTube, Reels ou navegadores troquem a capa do papel de parede?</string>
     <string name="faq_a5">Na aba Comportamento, toque em \"Apps Ignorados\" e marque os aplicativos de vídeo, redes sociais ou navegadores que você não deseja monitorar.</string>
 
     <string name="faq_q6">6. Por que algumas músicas ficam estáticas ou demoram alguns segundos no Wi-Fi lento?</string>
-    <string name="faq_a6">Nem todos os álbuns possuem arte animada oficial na Apple Music. Quando não há vídeo, o app baixa a capa estática 1000x1000 ou usa a arte da notificação. Em conexões lentas, você pode deixar o Modo de Busca em \"Auto\" para usar imediatamente a capa do player.</string>
+    <string name="faq_a6">Offline usa a capa local. Online e Auto dependem da disponibilidade da Apple. Alguns álbuns não têm animação.</string>
 
     <string name="faq_q7">7. Manter a capa animada ao pausar ou usar a Difusão na Tela Inicial gasta muita bateria?</string>
     <string name="faq_a7">Não. O vídeo (ExoPlayer) e o blur na GPU pausam automaticamente quando a tela apaga. Na Tela Inicial com Difusão ativa, a transição dura 260ms e o vídeo pausa logo em seguida, mantendo o consumo praticamente nulo.</string>
 
     <string name="faq_q8">8. Por que a opção \"Cores Dinâmicas da Capa (Material You)\" não aparece no meu aparelho?</string>
     <string name="faq_a8">Esse recurso é exclusivo para aparelhos Google Pixel 7 ou superior, pois depende do motor nativo Material You na Tela de Bloqueio (com intervalo mínimo de 60 segundos entre trocas para proteger a CPU).</string>
+    <string name="direct_art_title">Exibir a capa original</string>
+    <string name="direct_art_desc">Mostra a capa inteira sobre preto, sem efeitos. Desative para usar predefinições e difusão.</string>
+    <string name="artwork_consent">Enviar buscas de artista, álbum e título para a Apple em sessões de mídia não excluídas? Isso pode incluir vídeos e podcasts. A Apple e seus servidores de mídia recebem seu endereço IP. As capas ficam em cache no aparelho. Selecione Offline para parar as buscas.</string>
+    <string name="artwork_allow">Permitir capas online</string>
+    <string name="player_allow_title">Apenas players selecionados</string>
+    <string name="player_allow_desc">Apenas apps selecionados podem fornecer capas ou iniciar buscas online. Sem seleção, nenhum player é usado.</string>
+    <string name="allowed_players">Selecionar players permitidos</string>
+    <string name="allowed_count">Players permitidos (%1$d)</string>
+    <string name="preview_waiting">Toque uma música</string>
 </resources>

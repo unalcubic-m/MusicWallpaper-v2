@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MusicWallpaper</string>
+    <string name="app_name">MusicWallpaper Personal</string>
     <string name="app_subtitle">Portadas Animadas en la Pantalla de Bloqueo</string>
 
     <string name="preview_section_label">VISTA PREVIA EN VIVO</string>
@@ -61,21 +61,14 @@
     <string name="theme_dark">Oscuro</string>
 
     <string name="card_perm_title">Detección de Música</string>
-    <string name="card_perm_desc">Detecta el contenido multimedia que suena en cualquier app del dispositivo. Usa la lista de excepciones para ignorar apps específicas (como YouTube o navegadores).</string>
+    <string name="card_perm_desc">Android concede acceso amplio a notificaciones. Esta app solo lo usa para detectar sesiones de reproducción y leer sus portadas y datos. Puedes excluir aplicaciones.</string>
     <string name="perm_status_ok">● Permiso Concedido</string>
     <string name="perm_status_missing">● Permiso Pendiente</string>
     <string name="btn_grant_perm">Configurar Permiso</string>
     <string name="btn_restricted_help">⚠️ ¿Bloqueado en Android 13+? Cómo desbloquear</string>
     <string name="restricted_help_title">Desbloquear Ajuste Restringido (Android 13+)</string>
-    <string name="restricted_help_msg">Al instalar un APK fuera de Play Store, Android bloquea el Acceso a Notificaciones por defecto:\n\n1. Toca primero en \"Configurar Permiso\" y selecciona MusicWallpaper (aparecerá un aviso de Ajuste Restringido — toca OK).\n\n2. Toca \"Abrir Información de la App\" abajo, pulsa los 3 puntos (⋮) en la esquina superior derecha y selecciona \"Permitir ajustes restringidos\".\n\n3. ¡Vuelve aquí y activa \"Configurar Permiso\" normalmente!</string>
+    <string name="restricted_help_msg">El acceso a notificaciones es delicado. Verifica el APK antes de concederlo. Algunos dispositivos ofrecen Permitir ajustes restringidos en el menú de información de la app. Respeta las restricciones del dispositivo.</string>
     <string name="btn_open_app_info">Abrir Información de la App</string>
-    <string name="chk_update_notif_title">Avisar cuando haya una nueva actualización</string>
-    <string name="chk_update_notif_desc">Consulta GitHub cada 12 horas en segundo plano y envía una sola notificación por nueva versión.</string>
-    <string name="toast_notif_perm_denied">Permiso de notificaciones denegado. Los avisos fueron desactivados.</string>
-    <string name="notif_channel_updates_name">Actualizaciones de la App</string>
-    <string name="notif_channel_updates_desc">Avisa una única vez cuando se publica una nueva versión de MusicWallpaper en GitHub.</string>
-    <string name="notif_update_title">🚀 ¡MusicWallpaper v%1$s disponible!</string>
-    <string name="notif_update_body">Toca para descargar el nuevo APK directo desde GitHub.</string>
     <string name="btn_excluded_apps">Apps Ignoradas (%1$d)</string>
     <string name="dialog_excluded_title">Elige las Apps para Ignorar</string>
     <string name="search_apps_hint">Buscar aplicación...</string>
@@ -85,9 +78,9 @@
     <string name="search_mode_online">Online</string>
     <string name="search_mode_auto">Auto</string>
     <string name="search_mode_offline">Offline</string>
-    <string name="search_mode_desc_online">Busca siempre en línea portadas animadas oficiales (.m3u8) y artes en alta resolución.</string>
-    <string name="search_mode_desc_auto">Modo inteligente: muestra al instante la portada del reproductor al cambiar de canción y actualiza a la portada oficial en línea al cargarla (mantiene la local en redes lentas).</string>
-    <string name="search_mode_desc_offline">100% Offline: omite búsquedas en línea y usa exclusivamente la portada incluida en la notificación de tu reproductor.</string>
+    <string name="search_mode_desc_online">Busca en Apple portadas animadas y de alta resolución.</string>
+    <string name="search_mode_desc_auto">Muestra la portada local y después busca una mejor en Apple.</string>
+    <string name="search_mode_desc_offline">Predeterminado. Usa la portada local del reproductor, sin búsquedas online.</string>
 
     <string name="chk_wifi_only_title">Portadas animadas solo por Wi-Fi</string>
     <string name="chk_wifi_only_desc">Ahorra datos móviles usando portadas estáticas en 4G/5G y reproduciendo videos .m3u8 únicamente con Wi-Fi.</string>
@@ -106,11 +99,6 @@
     <string name="btn_clear_cache">🗑️ Limpiar Caché de Portadas (%1$s)</string>
     <string name="toast_cache_cleared">¡Caché de portadas limpiada!</string>
 
-    <string name="diag_header_collapsed">🔍 Diagnóstico Multimedia ▾</string>
-    <string name="diag_header_expanded">🔍 Diagnóstico Multimedia ▴</string>
-    <string name="diag_copy_hint">Toca el texto de abajo para copiar los metadatos</string>
-    <string name="diag_box_empty">Aún no se detecta música activa. Reproduce una canción en tu reproductor para inspeccionar sus metadatos.</string>
-    <string name="toast_diag_copied">¡Metadatos de diagnóstico copiados!</string>
     <string name="btn_reload_current_track">🔄 Recargar portada de esta canción</string>
     <string name="toast_reload_current_track_started">Caché de esta canción borrada. Buscando portada…</string>
 
@@ -176,7 +164,7 @@
     <string name="chk_clock_gradient_title">Sombra Superior (Reloj)</string>
     <string name="chk_clock_gradient_desc">Solo en Pantalla de Bloqueo. Añade un degradado suave arriba para mejorar la lectura del reloj en portadas claras.</string>
     <string name="chk_bottom_gradient_title">Sombra Inferior (Pie)</string>
-    <string name="chk_bottom_gradient_desc">Solo en Pantalla de Bloqueo. Añade un degradado suave en el 15% inferior para accesos directos y huella.</string>
+    <string name="chk_bottom_gradient_desc" formatted="false">Solo en Pantalla de Bloqueo. Añade un degradado suave en el 15% inferior para accesos directos y huella.</string>
     <string name="chk_tinted_gradients_title">Teñir Sombras (Estilo iOS)</string>
     <string name="chk_tinted_gradients_desc">Solo en Pantalla de Bloqueo. Usa tonos de la portada en los bordes en lugar de negro puro.</string>
     <string name="chk_film_grain_title">Textura Granulada (Film Grain)</string>
@@ -204,7 +192,7 @@
     <string name="btn_import_settings">📥 Importar (.json)</string>
     <string name="toast_export_success">¡Configuración exportada con éxito!</string>
     <string name="toast_export_error">No se pudo exportar la configuración.</string>
-    <string name="toast_import_success">¡Configuración importada con éxito!</string>
+    <string name="toast_import_success">Ajustes importados. Búsqueda de portadas en Offline.</string>
     <string name="toast_import_error">Archivo de configuración inválido o ilegible.</string>
 
     <string name="crop_dialog_title">Ajustar Recorte del Fondo</string>
@@ -212,26 +200,8 @@
     <string name="btn_save_crop">Guardar Fondo</string>
     <string name="btn_cancel">Cancelar</string>
 
-    <string name="btn_check_updates">Buscar Actualizaciones (v%1$s)</string>
-    <string name="update_dialog_title">🚀 Nueva Actualización Disponible (v%1$s)</string>
-    <string name="update_dialog_msg">¡Hay una nueva versión de MusicWallpaper disponible en GitHub!\n\n%1$s</string>
-    <string name="btn_download_update">Descargar APK</string>
-    <string name="btn_later">Más tarde</string>
-    <string name="toast_up_to_date">¡Ya tienes la última versión instalada (v%1$s)!</string>
-    <string name="toast_update_check_error">No se pudo consultar GitHub en este momento.</string>
-
     <string name="btn_faq">❓ Preguntas Frecuentes (FAQ)</string>
     <string name="faq_dialog_title">❓ Preguntas Frecuentes (FAQ)</string>
-    <string name="btn_copy_adb">📋 Copiar Comandos ADB</string>
-    <string name="toast_adb_copied">¡Comandos ADB copiados al portapapeles!</string>
-
-    <string name="btn_donate">☕ Apoyar el Proyecto</string>
-    <string name="donate_dialog_title">☕ Apoyar a MusicWallpaper</string>
-    <string name="donate_dialog_msg">MusicWallpaper es completamente gratuito, de código abierto y sin anuncios. Si te gusta y quieres invitarme a un café para seguir lanzando actualizaciones, ¡cualquier aporte es muy bienvenido!</string>
-    <string name="btn_donate_paypal">💙 Donar vía PayPal</string>
-    <string name="donate_pix_title">Pix (Brasil)</string>
-    <string name="btn_copy_pix">📋 Copiar Clave Pix</string>
-    <string name="toast_pix_copied">¡Clave Pix copiada al portapapeles!</string>
 
     <string name="faq_q1">1. ¿Cómo mantengo la última portada en la Pantalla de Bloqueo sin dejarla en la Pantalla de Inicio?</string>
     <string name="faq_a1">Activa \"Mantener la última portada al pausar\" y también \"Mostrar música solo en la Pantalla de Bloqueo\". Luego elige tu foto fija para la Pantalla de Inicio y aplica MusicWallpaper en \"Pantalla de inicio y bloqueo\". Así, la última portada permanecerá solo en la pantalla de bloqueo incluso tras detener la música.</string>
@@ -243,17 +213,26 @@
     <string name="faq_a3">No. Esa opción es únicamente para dispositivos o capas que no permiten aplicar fondos animados de forma exclusiva en la pantalla de bloqueo. Si tu teléfono ya lo permite, déjala desactivada.</string>
 
     <string name="faq_q4">4. Android bloqueó el Acceso a Notificaciones con \"Ajuste restringido\". ¿Cómo lo desbloqueo?</string>
-    <string name="faq_a4">En Android 13+, los APK instalados fuera de Play Store tienen restringido el Acceso a Notificaciones por defecto.\n\nOpción A — Desde el teléfono:\n1. Toca \"Configurar Permiso\" y selecciona MusicWallpaper (pulsa OK en el aviso).\n2. Abre Información de la App, pulsa los 3 puntos (⋮) arriba a la derecha y elige \"Permitir ajustes restringidos\".\n3. Vuelve atrás y activa MusicWallpaper normalmente.\n\nOpción B — Vía ADB (PC o Shizuku/Termux):\nadb shell appops set com.lucasvinicius.musicwallpaper2 ACCESS_RESTRICTED_SETTINGS allow\n\nadb shell cmd notification allow_listener com.lucasvinicius.musicwallpaper2/com.lucasvinicius.musicwallpaper2.MusicNotificationListener</string>
+    <string name="faq_a4">Concede acceso a notificaciones solo si confías en esta versión. Android puede restringir las apps instaladas por APK. Consulta la información de la aplicación.</string>
 
     <string name="faq_q5">5. ¿Cómo evito que YouTube, Reels o navegadores cambien mi fondo de pantalla?</string>
     <string name="faq_a5">En la pestaña Comportamiento, toca \"Apps Ignoradas\" y marca las aplicaciones de video, redes sociales o navegadores que no quieras que MusicWallpaper detecte.</string>
 
     <string name="faq_q6">6. ¿Por qué algunas canciones aparecen estáticas o tardan unos segundos en actualizarse con Wi-Fi lento?</string>
-    <string name="faq_a6">No todos los álbumes tienen portada animada oficial en Apple Music. Cuando no existe, la app descarga la portada estática 1000x1000 o usa la de la notificación. En conexiones lentas, puedes cambiar el Modo de Búsqueda a \"Auto\" para usar al instante la portada del reproductor.</string>
+    <string name="faq_a6">Offline usa la portada local. Online y Auto dependen de la disponibilidad de Apple. Algunos álbumes no tienen animación.</string>
 
     <string name="faq_q7">7. ¿Mantener la portada animada al pausar o usar Difusión en Inicio consume mucha batería?</string>
     <string name="faq_a7">No. Tanto el reproductor de video (ExoPlayer) como el desenfoque en GPU se pausan automáticamente cuando la pantalla se apaga. En la Pantalla de Inicio con Difusión activa, la transición dura 260ms y el video se detiene enseguida, manteniendo el consumo prácticamente nulo.</string>
 
     <string name="faq_q8">8. ¿Por qué no aparece \"Colores Dinámicos del Sistema (Material You)\" en mi teléfono?</string>
     <string name="faq_a8">Esta función está habilitada exclusivamente en dispositivos Google Pixel 7 o superiores, ya que depende del motor nativo Material You de Pixel en la pantalla de bloqueo (con un intervalo de 60 segundos para proteger la CPU).</string>
+    <string name="direct_art_title">Mostrar portada original</string>
+    <string name="direct_art_desc">Muestra la portada completa sobre negro, sin efectos. Desactiva para usar preajustes y difusión.</string>
+    <string name="artwork_consent">¿Enviar búsquedas de artista, álbum y título a Apple para las sesiones no excluidas? Puede incluir vídeos y podcasts. Apple y sus servidores multimedia reciben tu dirección IP. Las portadas se almacenan en el dispositivo. Selecciona Offline para detener las solicitudes.</string>
+    <string name="artwork_allow">Permitir portadas online</string>
+    <string name="player_allow_title">Solo reproductores seleccionados</string>
+    <string name="player_allow_desc">Solo las apps seleccionadas pueden mostrar portadas o iniciar búsquedas online. Sin selección no se usa ningún reproductor.</string>
+    <string name="allowed_players">Seleccionar reproductores permitidos</string>
+    <string name="allowed_count">Reproductores permitidos (%1$d)</string>
+    <string name="preview_waiting">Reproduce música</string>
 </resources>
