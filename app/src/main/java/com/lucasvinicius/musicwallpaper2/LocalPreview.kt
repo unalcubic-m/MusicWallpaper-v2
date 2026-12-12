@@ -11,10 +11,16 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 
+internal val Bitmap.pixelCount: Long get() = width.toLong() * height
+
+// A player can provide both a small album thumbnail and a larger ART or DISPLAY_ICON.
+// Prefer the most source pixels. For ties prefer the album field.
 internal fun MediaMetadata.embeddedArt(): Bitmap? =
-    getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-        ?: getBitmap(MediaMetadata.METADATA_KEY_ART)
-        ?: getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    listOfNotNull(
+        getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART),
+        getBitmap(MediaMetadata.METADATA_KEY_ART),
+        getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    ).filterNot { it.isRecycled }.maxByOrNull { it.pixelCount }
 
 // Observe only selected players while the settings screen is in the foreground.
 // Never read notification contents or start an artwork search from the activity.

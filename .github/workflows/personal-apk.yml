@@ -70,6 +70,9 @@ jobs:
     permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      # Public certificate SHA-256 from the phone setup, never the private signing key.
+      EXPECTED_SIGNER: "6bc3ee01038c7555265ab7f254fd23652c7ad42eb75df0bfad03834c37794e15"
     outputs:
       artifact_id: ${{ steps.bundle.outputs.artifact-id }}
     steps:
@@ -117,6 +120,10 @@ jobs:
           printf '%s' "${identity%%.*}" | base64 -d > "$keys/private.pk8"
           printf '%s' "${identity#*.}" | base64 -d > "$keys/cert.der"
           unset identity
+          if [[ "$(sha256sum "$keys/cert.der" | cut -d ' ' -f 1)" != "$EXPECTED_SIGNER" ]]; then
+            echo "::error::Saved certificate differs from the expected phone fingerprint."
+            exit 1
+          fi
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
             --key "$keys/private.pk8" --cert "$keys/cert.der" --v4-signing-enabled false \
             --out dist/MusicWallpaper-3.3.1-personal.apk input/aligned-unsigned.apk
@@ -129,6 +136,7 @@ jobs:
           apk=MusicWallpaper-3.3.1-personal.apk
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee certificate.txt
+          [[ "$(awk '/certificate SHA-256 digest:/ {print $NF}' certificate.txt)" == "$EXPECTED_SIGNER" ]]
           "$tools/aapt" dump permissions "$apk" | tee permissions.txt
           cmp permissions.txt ../input/permissions.txt
           sha256sum "$apk" > "$apk.sha256"

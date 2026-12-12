@@ -66,7 +66,6 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -367,7 +366,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         return true
     }
 
-    private fun saveStaticCoverToDisk(trackKey: String, bitmap: Bitmap, verifiedStatic: Boolean) {
+    private fun saveStaticCoverToDisk(trackKey: String, bitmap: Bitmap, source: ByteArray, verifiedStatic: Boolean) {
         putStaticCoverInRam(trackKey, bitmap)
         thread {
             synchronized(diskCacheLock) {
@@ -379,13 +378,9 @@ class BlurVideoWallpaperService : WallpaperService() {
                     val target = File(dir, "$prefix$hash.jpg")
                     tmpFile = File(dir, "$prefix$hash.jpg.tmp")
 
-                    val compressedOk = FileOutputStream(tmpFile).use { out ->
-                        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                        out.flush()
-                        ok
-                    }
-
-                    if (compressedOk && tmpFile.length() > 0L) {
+                    // Keep the bounded original response. Re-encoding as JPEG loses edge detail.
+                    tmpFile.writeBytes(source)
+                    if (tmpFile.length() == source.size.toLong()) {
                         if (target.exists() && !tmpFile.renameTo(target)) {
                             target.delete()
                             tmpFile.renameTo(target)
@@ -408,7 +403,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
     }
 
-    private fun loadStaticCoverFromDisk(trackKey: String, allowCellularTemporary: Boolean): Bitmap? {
+    private fun loadStaticCoverFromDisk(trackKey: String, edge: Int, allowCellularTemporary: Boolean): Bitmap? {
         synchronized(diskCacheLock) {
             return try {
                 val dir = getCoversCacheDir()
@@ -421,17 +416,14 @@ class BlurVideoWallpaperService : WallpaperService() {
                     else -> null
                 } ?: return null
 
-                val bytes = file.readBytes()
+                val bytes = file.inputStream().use { it.readBounded(CoverSettings.MAX_BYTES) }
                 if (!isCompleteImageBytes(bytes)) {
                     file.delete()
                     return null
                 }
 
                 file.setLastModified(System.currentTimeMillis())
-                val opts = BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                val bmp = CoverSettings.decode(bytes, edge)
                 if (bmp == null || bmp.width <= 0 || bmp.height <= 0) {
                     file.delete()
                     return null
@@ -650,6 +642,12 @@ class BlurVideoWallpaperService : WallpaperService() {
         private var directArt = true
         private var coverBackground = CoverSettings.DRIFT
         @Volatile private var coverLimit = CoverSettings.DEFAULT_LIMIT
+        @Volatile private var textureEdge = 2048
+        private val decodeEdge: Int get() = CoverSettings.safeEdge(
+            coverLimit, Runtime.getRuntime().maxMemory(), textureEdge
+        )
+        private var bestStillPixels = 0L
+        private var checkedLocalUris = emptyList<String>()
         @Volatile private var currentPlayer = ""
         private val requestGeneration = ThreadLocal<Int>()
         private val listenerComponent by lazy {
@@ -1515,7 +1513,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
         private fun loadDiskStaticWhileHidden(trackKey: String, generation: Int) {
             thread {
-                val diskBmp = loadStaticCoverFromDisk(trackKey, allowCellularTemporary = true) ?: return@thread
+                val diskBmp = loadStaticCoverFromDisk(trackKey, decodeEdge, allowCellularTemporary = true) ?: return@thread
                 putStaticCoverInRam(trackKey, diskBmp)
                 mainHandler.post {
                     if (generation != searchGeneration || currentTrackKey != trackKey) return@post
@@ -1683,7 +1681,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun shouldBlockAnimatedForNetwork(): Boolean {
-            return wifiOnlyAnimatedMode && !isOnWifiNetwork()
+            return coverLimit == CoverSettings.MAX || (wifiOnlyAnimatedMode && !isOnWifiNetwork())
         }
 
         private fun isGooglePixel7OrNewerDevice(): Boolean {
@@ -2199,6 +2197,10 @@ class BlurVideoWallpaperService : WallpaperService() {
             val newLimit = CoverSettings.limit(prefs)
             if (newLimit != coverLimit) {
                 coverLimit = newLimit
+                if (newLimit == CoverSettings.MAX && activeVideoRole == VIDEO_ROLE_MUSIC) {
+                    stopActiveVideoPlayback()
+                    currentPlayingM3u8Url = null
+                }
                 searchGeneration++
                 cancelDelayedVerifications()
                 clearPendingDeferredPlayback()
@@ -2458,21 +2460,43 @@ class BlurVideoWallpaperService : WallpaperService() {
                 uri.pathSegments.getOrNull(1) == "audio" && uri.pathSegments.getOrNull(2) == "albumart"
         }
 
-        private fun decodeCover(bytes: ByteArray): Bitmap? {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth !in 1..8192 || bounds.outHeight !in 1..8192) return null
-            val options = BitmapFactory.Options().apply {
-                while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > 2048) inSampleSize *= 2
+        private fun decodeCover(bytes: ByteArray): Bitmap? = CoverSettings.decode(bytes, decodeEdge)
+
+        // Look for better local art even when the player has already supplied a thumbnail.
+        // Resolve only the same trusted MediaStore paths used by the offline fallback.
+        private fun checkLocalUpgrades(uris: List<String>, key: String, generation: Int) {
+            if (uris.isEmpty() || uris == checkedLocalUris || !isEngineVisible) return
+            checkedLocalUris = uris
+            val initialPixels = bestStillPixels
+            val cap = decodeEdge.toLong() * decodeEdge
+            if (initialPixels >= cap) return
+            thread {
+                var pixels = initialPixels
+                var candidate: Bitmap? = null
+                for (uri in uris) {
+                    if (generation != searchGeneration || pixels >= cap) break
+                    val image = loadBitmapFromArtUri(uri) ?: continue
+                    if (image.pixelCount > pixels) {
+                        candidate = image
+                        pixels = image.pixelCount
+                    }
+                }
+                val best = candidate ?: return@thread
+                mainHandler.post {
+                    if (generation != searchGeneration || currentTrackKey != key ||
+                        checkedLocalUris != uris || !hasMediaAccess() || best.pixelCount <= bestStillPixels
+                    ) return@post
+                    hasUpdatedCoverForCurrentTrack = true
+                    uploadStaticBitmapToOpenGL(best, isDefaultFullWallpaper = false)
+                }
             }
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         }
 
         private fun loadBitmapFromArtUri(artUri: String): Bitmap? {
             if (!isLocalArtUri(artUri)) return null
             return try {
                 contentResolver.openInputStream(Uri.parse(artUri))?.use {
-                    decodeCover(it.readBounded(12 * 1024 * 1024))
+                    decodeCover(it.readBounded(CoverSettings.MAX_BYTES))
                 }
             } catch (_: Exception) {
                 null
@@ -2484,7 +2508,7 @@ class BlurVideoWallpaperService : WallpaperService() {
             artUri: String,
             generation: Int
         ) {
-            if (artUri.isBlank()) return
+            if (artUri.isBlank() || coverLimit == CoverSettings.MAX) return
             thread {
                 val bmp = makeGlSafeBitmap(loadBitmapFromArtUri(artUri))
                 mainHandler.post {
@@ -2597,12 +2621,13 @@ class BlurVideoWallpaperService : WallpaperService() {
                             ?: ""
                         ).trim()
 
-                val rawArtUri = (
-                        metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
-                            ?: metadata.getString(MediaMetadata.METADATA_KEY_ART_URI)
-                            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
-                            ?: ""
-                        ).trim().takeIf { isLocalArtUri(it) }.orEmpty()
+                val localUris = listOfNotNull(
+                    metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI),
+                    metadata.getString(MediaMetadata.METADATA_KEY_ART_URI),
+                    metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+                ).map { it.trim() }.filter(::isLocalArtUri).distinct()
+                val rawArtUri = localUris.firstOrNull().orEmpty()
+                val rawBitmap = metadata.embeddedArt()
 
                 var title = rawTitle
                 var artist = rawArtist
@@ -2618,7 +2643,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     album = parts[1].trim()
                 }
 
-                if (artist.isEmpty() && title.isEmpty() && metadata.embeddedArt() == null && rawArtUri.isEmpty()) {
+                if (artist.isEmpty() && title.isEmpty() && rawBitmap == null && rawArtUri.isEmpty()) {
                     scheduleNoMusicFallback()
                     return
                 }
@@ -2630,7 +2655,6 @@ class BlurVideoWallpaperService : WallpaperService() {
                     isWaitingForPauseDelay = false
                 }
 
-                val rawBitmap = metadata.embeddedArt()
                 val safeFallbackBitmap = makeGlSafeBitmap(rawBitmap)
                 val currentBmpSignature = computeBitmapSignature(safeFallbackBitmap)
 
@@ -2638,6 +2662,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                 if (newKey != currentTrackKey) {
                     val previousTrackKey = currentTrackKey
                     currentTrackKey = newKey
+                    bestStillPixels = 0L
+                    checkedLocalUris = emptyList()
                     searchGeneration++
                     val currentGen = searchGeneration
                     isUsingOnlineCover = false
@@ -2652,7 +2678,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     lastNotificationBitmapSignature = currentBmpSignature
 
                     val isFreshNotificationBitmap = safeFallbackBitmap != null &&
-                            (offlineOnlyMode || stalePreviousTrackSignature == 0 || currentBmpSignature != stalePreviousTrackSignature)
+                            (coverLimit == CoverSettings.MAX || offlineOnlyMode || stalePreviousTrackSignature == 0 || currentBmpSignature != stalePreviousTrackSignature)
 
                     val blockAnimated = shouldBlockAnimatedForNetwork()
                     val autoSlowOffline = isAutoSlowOfflineActive()
@@ -2661,11 +2687,18 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                     currentPlayingM3u8Url = null
 
-                    if (isFreshNotificationBitmap) {
+                    if (coverLimit != CoverSettings.MAX && isFreshNotificationBitmap) {
                         updateCoverColorsForPixelLockscreen(safeFallbackBitmap)
                     }
 
-                    if (offlineOnlyMode) {
+                    if (coverLimit == CoverSettings.MAX) {
+                        if (isFreshNotificationBitmap) {
+                            hasUpdatedCoverForCurrentTrack = true
+                            uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
+                        }
+                        checkLocalUpgrades(localUris, newKey, currentGen)
+                        if (offlineOnlyMode) return
+                    } else if (offlineOnlyMode) {
                         if (isFreshNotificationBitmap) {
                             hasUpdatedCoverForCurrentTrack = true
                             uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
@@ -2687,7 +2720,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                             hasUpdatedCoverForCurrentTrack = true
                             updateCoverColorsForPixelLockscreen(cachedOnlineBitmap)
                             uploadStaticBitmapToOpenGL(cachedOnlineBitmap, isDefaultFullWallpaper = false)
-                        } else if (isFreshNotificationBitmap) {
+                        } else if (isFreshNotificationBitmap && coverLimit != CoverSettings.MAX) {
                             hasUpdatedCoverForCurrentTrack = true
                             uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
                         } else if (isLocalArtUri(rawArtUri)) {
@@ -2761,10 +2794,11 @@ class BlurVideoWallpaperService : WallpaperService() {
                         updateCoverColorsForPixelLockscreen(cachedOnlineBitmap)
                         uploadStaticBitmapToOpenGL(cachedOnlineBitmap, isDefaultFullWallpaper = false)
                         return
-                    } else if ((displayMode != 2 || autoSlowOffline || isAutoMode) && isFreshNotificationBitmap) {
+                    } else if (coverLimit != CoverSettings.MAX &&
+                        (displayMode != 2 || autoSlowOffline || isAutoMode) && isFreshNotificationBitmap) {
                         hasUpdatedCoverForCurrentTrack = true
                         uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
-                    } else if (isAutoMode && !hasUpdatedCoverForCurrentTrack && rawArtUri.isNotEmpty()) {
+                    } else if (coverLimit != CoverSettings.MAX && isAutoMode && !hasUpdatedCoverForCurrentTrack && rawArtUri.isNotEmpty()) {
                         if (isLocalArtUri(rawArtUri)) {
                             lastAttemptedArtUriForTrack = rawArtUri
                             loadArtUriFallbackAsync(newKey, rawArtUri, currentGen)
@@ -2774,6 +2808,17 @@ class BlurVideoWallpaperService : WallpaperService() {
                     fetchCoverForTrack(newKey, artist, album, title, rawArtUri, currentGen, retryStage = 0)
                     scheduleDelayedVerifications(newKey, artist, album, title, rawArtUri, currentGen)
                 } else {
+                    if (coverLimit == CoverSettings.MAX) {
+                        if (safeFallbackBitmap != null && (safeFallbackBitmap.pixelCount > bestStillPixels ||
+                                (safeFallbackBitmap.pixelCount == bestStillPixels && !isUsingOnlineCover &&
+                                    currentBmpSignature != lastNotificationBitmapSignature))) {
+                            lastNotificationBitmapSignature = currentBmpSignature
+                            hasUpdatedCoverForCurrentTrack = true
+                            uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
+                        }
+                        checkLocalUpgrades(localUris, newKey, searchGeneration)
+                        return
+                    }
                     val allowLocalDuringSearch = (searchMode == 1) || !isEngineVisible
                     if (safeFallbackBitmap != null && !isUsingOnlineCover && (!isSearchInProgress || allowLocalDuringSearch)) {
                         val isNoLongerStale = (offlineOnlyMode || stalePreviousTrackSignature == 0 || currentBmpSignature != stalePreviousTrackSignature)
@@ -2897,16 +2942,13 @@ class BlurVideoWallpaperService : WallpaperService() {
             }
         }
 
-        private fun makeGlSafeBitmap(src: Bitmap?, maxAllowedDim: Int = coverLimit): Bitmap? {
+        private fun makeGlSafeBitmap(src: Bitmap?, maxAllowedDim: Int = decodeEdge): Bitmap? {
             if (src == null || src.isRecycled || src.width <= 0 || src.height <= 0) return null
             return try {
-                val maxDim = max(src.width, src.height)
-                val scale = if (maxDim > maxAllowedDim) maxAllowedDim.toFloat() / maxDim else 1f
-                val targetW = (src.width * scale).toInt().coerceAtLeast(1)
-                val targetH = (src.height * scale).toInt().coerceAtLeast(1)
+                val (targetW, targetH) = CoverSettings.targetSize(src.width, src.height, maxAllowedDim) ?: return null
 
                 // Most players provide an immutable software bitmap. Reuse it during polling.
-                if (scale == 1f && src.config == Bitmap.Config.ARGB_8888 && !src.isMutable) return src
+                if (src.width == targetW && src.height == targetH && src.config == Bitmap.Config.ARGB_8888 && !src.isMutable) return src
                 val input = if (src.config == Bitmap.Config.HARDWARE) {
                     src.copy(Bitmap.Config.ARGB_8888, false) ?: return null
                 } else src
@@ -3174,6 +3216,9 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
 
         private fun uploadStaticBitmapToOpenGL(bitmap: Bitmap, isDefaultFullWallpaper: Boolean) {
+            // Same-track callbacks (disk, player, MediaStore and online) can finish in any order.
+            val compareStill = !isDefaultFullWallpaper && coverLimit == CoverSettings.MAX
+            if (compareStill && bitmap.pixelCount < bestStillPixels) return
             if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglSurface == EGL14.EGL_NO_SURFACE) return
             try {
                 if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return
@@ -3218,6 +3263,8 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, staticTextureId)
                 GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+                bestStillPixels = if (compareStill) bitmap.pixelCount else 0L
+                if (compareStill) updateCoverColorsForPixelLockscreen(bitmap)
 
                 updateStaticZoomLoopState(resetPhase = true)
                 updateGyroRegistration()
@@ -3565,7 +3612,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     val autoSlowOfflineStart = isAutoSlowOfflineActive()
 
                     val diskStatic = loadStaticCoverFromDisk(
-                        trackKey,
+                        trackKey, decodeEdge,
                         allowCellularTemporary = blockAnimated || autoSlowOfflineStart
                     )
                     if (diskStatic != null) {
@@ -3603,7 +3650,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                         return@thread
                     }
 
-                    var m3u8Found: M3u8Variants? = m3u8Cache[trackKey]
+                    var m3u8Found: M3u8Variants? = if (blockAnimated) null else m3u8Cache[trackKey]
                     var itunesMatch: ItunesCandidate? = null
 
                     if (!blockAnimated && !isDeviceOffline()) {
@@ -3649,15 +3696,11 @@ class BlurVideoWallpaperService : WallpaperService() {
                         } else {
                             null
                         }
-                        var safeOnlineStatic = makeGlSafeBitmap(downloadedStatic)
-                        var fromPlayerArtUri = false
+                        var safeOnlineStatic = downloadedStatic?.first
 
-                        if (safeOnlineStatic == null && artUri.isNotEmpty()) {
+                        if (coverLimit != CoverSettings.MAX && safeOnlineStatic == null && artUri.isNotEmpty()) {
                             val uriBmp = loadBitmapFromArtUri(artUri)
                             safeOnlineStatic = makeGlSafeBitmap(uriBmp)
-                            if (safeOnlineStatic != null) {
-                                fromPlayerArtUri = true
-                            }
                         }
 
                         val noServerResponded = (lastAnyHttpResponseRealtimeMs < fetchStartMs)
@@ -3666,8 +3709,9 @@ class BlurVideoWallpaperService : WallpaperService() {
                         }
 
                         if (generation != searchGeneration || offlineOnlyMode) return@thread
-                        if (safeOnlineStatic != null && !fromPlayerArtUri) {
-                            saveStaticCoverToDisk(trackKey, safeOnlineStatic, verifiedStatic = !blockAnimated && !fromPlayerArtUri)
+                        if (downloadedStatic != null) {
+                            saveStaticCoverToDisk(trackKey, downloadedStatic.first, downloadedStatic.second,
+                                verifiedStatic = !blockAnimated || coverLimit == CoverSettings.MAX)
                         }
 
                         val finalStatic = safeOnlineStatic
@@ -4030,10 +4074,12 @@ class BlurVideoWallpaperService : WallpaperService() {
             }
         }
 
-        private fun downloadBitmapFromUrl(imageUrl: String): Bitmap? {
+        private fun downloadBitmapFromUrl(imageUrl: String): Pair<Bitmap, ByteArray>? {
             return try {
-                val bytes = getArtworkBytes(imageUrl, 5500, 12 * 1024 * 1024) ?: return null
-                if (isCompleteImageBytes(bytes)) decodeCover(bytes) else null
+                val bytes = getArtworkBytes(imageUrl, 8000, CoverSettings.MAX_BYTES) ?: return null
+                if (!isCompleteImageBytes(bytes)) return null
+                val bitmap = decodeCover(bytes) ?: return null
+                bitmap to bytes
             } catch (_: Exception) {
                 null
             }
@@ -4136,6 +4182,9 @@ class BlurVideoWallpaperService : WallpaperService() {
             eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, surface, surfaceAttribs, 0)
             EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
 
+            val textureLimit = IntArray(1)
+            GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, textureLimit, 0)
+            if (textureLimit[0] > 0) textureEdge = textureLimit[0]
             val initW = IntArray(1)
             val initH = IntArray(1)
             EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_WIDTH, initW, 0)

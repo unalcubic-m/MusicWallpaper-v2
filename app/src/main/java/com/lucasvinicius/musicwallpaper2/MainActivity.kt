@@ -226,6 +226,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var palette: AppPalette
     private var previewGeneration = 0
+    private var playerImageSize: TextView? = null
     private val localPreview by lazy { LocalPreview(this) { loadLocalPreview(it) } }
 
     private var activeTabIndex = 0
@@ -1805,13 +1806,15 @@ class MainActivity : AppCompatActivity() {
         tabAppearanceContainer.addView(createSpacer(10))
         tabAppearanceContainer.addView(createCardLayout().apply {
             addView(createSectionLabel(getString(R.string.cover_resolution)))
-            addView(coverChoices(CoverSettings.limits.map { "$it px" },
+            addView(coverChoices(CoverSettings.limits.map { if (it == CoverSettings.MAX) getString(R.string.cover_max) else "$it px" },
                 CoverSettings.limits.indexOf(CoverSettings.limit(prefs))) { selected ->
                 prefs.edit().putInt(CoverSettings.LIMIT, CoverSettings.limits[selected]).apply()
                 notifySettingsChanged()
             })
             addView(createSpacer(6))
             addView(createCardDescription(getString(R.string.cover_resolution_help)))
+            playerImageSize = createCardDescription("").apply { visibility = View.GONE }
+            addView(playerImageSize)
         })
         tabAppearanceContainer.addView(createSpacer(10))
         tabAppearanceContainer.addView(effects)
@@ -2923,6 +2926,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadLocalPreview(cover: Bitmap?) {
+        playerImageSize?.apply {
+            visibility = if (cover == null) View.GONE else View.VISIBLE
+            text = if (cover == null) "" else getString(R.string.player_art_size, cover.width, cover.height)
+        }
         val generation = ++previewGeneration
         thread {
             var sharpBmp: Bitmap? = null

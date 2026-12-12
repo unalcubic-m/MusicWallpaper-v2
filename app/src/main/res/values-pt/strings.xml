@@ -234,7 +234,9 @@
     <string name="cover_drift">Fluido</string>
     <string name="cover_backdrop_help">Fluido move suavemente uma cópia desfocada da capa enquanto a música toca.</string>
     <string name="cover_resolution">Resolução da capa estática</string>
-    <string name="cover_resolution_help">Limite do lado maior. Offline, a qualidade depende do reprodutor. Online, resoluções maiores podem usar mais dados.</string>
+    <string name="cover_max">Máx.</string>
+    <string name="player_art_size">Imagem do player · %1$d × %2$d px</string>
+    <string name="cover_resolution_help">Máx. usa a maior imagem estática compatível, até 4096 px. Offline, a qualidade depende do player. Escolha um tamanho fixo para permitir capas animadas online.</string>
     <string name="artwork_consent">Enviar buscas de artista, álbum e título para a Apple em sessões de mídia não excluídas? Isso pode incluir vídeos e podcasts. A Apple e seus servidores de mídia recebem seu endereço IP. As capas ficam em cache no aparelho. Selecione Offline para parar as buscas.</string>
     <string name="artwork_allow">Permitir capas online</string>
     <string name="player_allow_title">Apenas players selecionados</string>

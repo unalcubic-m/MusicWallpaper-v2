@@ -234,7 +234,9 @@
     <string name="cover_drift">Drift</string>
     <string name="cover_backdrop_help">Drift gently moves a blurred copy of the cover while music plays.</string>
     <string name="cover_resolution">Still artwork resolution</string>
-    <string name="cover_resolution_help">Maximum long edge. Offline quality depends on your player. Higher online sizes may use more data.</string>
+    <string name="cover_max">Max</string>
+    <string name="player_art_size">Player image · %1$d × %2$d px</string>
+    <string name="cover_resolution_help">Max uses the largest available still that fits your device, up to 4096 px. Offline quality depends on your player. Choose a fixed size to allow online animated covers.</string>
     <string name="artwork_consent">Send artist, album and track searches to Apple for non-excluded media sessions? This can include video and podcast titles. Apple and its media servers can see your IP address. Artwork is cached on this device. Choose Offline to stop requests.</string>
     <string name="artwork_allow">Allow online artwork</string>
     <string name="player_allow_title">Only selected players</string>

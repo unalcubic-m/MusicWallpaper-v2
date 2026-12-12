@@ -234,7 +234,9 @@
     <string name="cover_drift">Fluido</string>
     <string name="cover_backdrop_help">Fluido mueve suavemente una copia difuminada de la portada mientras suena la música.</string>
     <string name="cover_resolution">Resolución de la portada fija</string>
-    <string name="cover_resolution_help">Límite del lado más largo. Sin conexión depende del reproductor. En línea, una mayor resolución puede consumir más datos.</string>
+    <string name="cover_max">Máx.</string>
+    <string name="player_art_size">Imagen del reproductor · %1$d × %2$d px</string>
+    <string name="cover_resolution_help">Máx. usa la imagen fija más grande compatible, hasta 4096 px. Sin conexión depende del reproductor. Elige un tamaño fijo para permitir portadas animadas en línea.</string>
     <string name="artwork_consent">¿Enviar búsquedas de artista, álbum y título a Apple para las sesiones no excluidas? Puede incluir vídeos y podcasts. Apple y sus servidores multimedia reciben tu dirección IP. Las portadas se almacenan en el dispositivo. Selecciona Offline para detener las solicitudes.</string>
     <string name="artwork_allow">Permitir portadas online</string>
     <string name="player_allow_title">Solo reproductores seleccionados</string>
