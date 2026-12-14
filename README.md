@@ -45,6 +45,7 @@ Repository secrets are accessible to eligible workflows in the repository. Revie
 - The wallpaper and preview skip Spotify’s temporary gray record icon when choosing a cover. If a track still has no artwork after four seconds, the wallpaper can return to standby. A cover that arrives later replaces standby.
 - While music plays, the wallpaper prepares artwork on track changes even with the screen off. **Auto** and **Online** can use mobile data for this. Android Battery Saver pauses background updates. The wallpaper checks the current song again when it becomes visible or Battery Saver turns off. Video playback waits until the wallpaper is visible.
 - **Auto** and **Online** ask for permission to send track searches to Apple. Auto displays the local cover first. Online prioritizes catalog art. Choosing Offline stops new app artwork requests. Clear previously cached files under **System → Clear Artwork Cache**. The Wi-Fi option only covers animations.
+- If song search misses a release, MusicWallpaper can look up the artist and check their albums in the local Apple catalog. This takes up to two additional requests. Ambiguous matches are skipped.
 - **System → Export** saves preferences and the ignored-package list to the chosen provider. Keep this file private. Import resets network consent to Offline and leaves the local allowlist alone. It does not restore photo or video files.
 - The original app uses a separate package. Uninstalling a personal build removes its private media and app data.
 

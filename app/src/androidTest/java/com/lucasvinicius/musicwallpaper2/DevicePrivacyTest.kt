@@ -86,6 +86,21 @@ class DevicePrivacyTest {
         assertEquals(300, metadata.embeddedArt("com.spotify.music")?.width)
     }
 
+    @Test fun artistAlbumLookupReadsAppleRowsAndRequestsTheConfiguredSize() {
+        val artist = """{"wrapperType":"artist","artistId":4500000000,"artistName":"North Star"}"""
+        val album = """{"wrapperType":"collection","collectionType":"Album","artistId":4500000000,
+            "artistName":"North Star","collectionName":"Moon - Single",
+            "collectionViewUrl":"https://music.apple.com/tr/album/moon/6000000000?uo=4",
+            "artworkUrl100":"https://is1-ssl.mzstatic.com/image/100x100bb.jpg"}"""
+        val match = ArtistAlbumLookup(1).find("North Star", "Moon", "Moon", "tr") { url ->
+            val rows = if (url.contains("/search?")) artist else "$artist,$album"
+            ArtistAlbumLookup.parse("""{"results":[$rows]}""".toByteArray())
+        }
+        assertEquals("https://music.apple.com/tr/album/moon/6000000000", match?.collectionUrl)
+        assertEquals("https://is1-ssl.mzstatic.com/image/4096x4096bb.jpg",
+            CoverSettings.catalogSize(requireNotNull(match).artworkUrl, CoverSettings.MAX))
+    }
+
     @Test fun decoderPreservesNativePixelsAndEnforcesLimit() {
         val source = Bitmap.createBitmap(2050, 128, Bitmap.Config.ARGB_8888)
         val bytes = ByteArrayOutputStream().use { out ->

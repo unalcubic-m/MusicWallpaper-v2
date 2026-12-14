@@ -86,6 +86,7 @@ class BlurVideoWallpaperService : WallpaperService() {
     // The synchronous OkHttp calls for each lookup share only their own response state.
     private class ArtworkRequest(val generation: Int) {
         var receivedResponse = false
+        var receivedSongResults = false
     }
 
     private data class ItunesCandidate(
@@ -655,6 +656,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         private var checkedLocalUris = emptyList<String>()
         @Volatile private var currentPlayer = ""
         private val artworkRequest = ThreadLocal<ArtworkRequest>()
+        private var artistAlbumLookup = ArtistAlbumLookup(-1)
         private val listenerComponent by lazy {
             ComponentName(this@BlurVideoWallpaperService, MusicNotificationListener::class.java)
         }
@@ -3601,6 +3603,8 @@ class BlurVideoWallpaperService : WallpaperService() {
             generation: Int
         ) {
             if (offlineOnlyMode || generation != searchGeneration) return
+            if (artistAlbumLookup.generation != generation) artistAlbumLookup = ArtistAlbumLookup(generation)
+            val lookup = artistAlbumLookup
             isSearchInProgress = true
             thread {
                 val request = ArtworkRequest(generation)
@@ -3647,12 +3651,15 @@ class BlurVideoWallpaperService : WallpaperService() {
                     }
 
                     var m3u8Found: M3u8Variants? = if (blockAnimated) null else m3u8Cache[trackKey]
-                    var itunesMatch: ItunesCandidate? = null
+                    // Both animated and still artwork use the same search, including a miss.
+                    val itunesMatch by lazy(LazyThreadSafetyMode.NONE) {
+                        if (generation != searchGeneration || offlineOnlyMode) null
+                        else queryItunesCatalog(artist, primaryArtist, album, title, lookup)
+                    }
 
                     if (!blockAnimated && !isDeviceOffline()) {
                         val needsSquareUpgrade = shouldPreferSquareArtwork() && (m3u8Found?.squareUrl.isNullOrEmpty())
                         if ((m3u8Found == null || needsSquareUpgrade) && !isDeviceOffline()) {
-                            itunesMatch = queryItunesCatalog(artist, primaryArtist, album, title)
                             val collectionViewUrl = itunesMatch?.collectionViewUrl ?: ""
                             if (collectionViewUrl.isNotEmpty() && !isDeviceOffline()) {
                                 val appleVariants = extractM3u8FromAppleMusicPage(collectionViewUrl)
@@ -3683,9 +3690,6 @@ class BlurVideoWallpaperService : WallpaperService() {
                             startVideoPlayback(selectedUrl)
                         }
                     } else {
-                        if (itunesMatch == null && !isDeviceOffline()) {
-                            itunesMatch = queryItunesCatalog(artist, primaryArtist, album, title)
-                        }
                         val highResArtUrl = itunesMatch?.artworkUrl ?: ""
                         val downloadedStatic = if (highResArtUrl.isNotEmpty() && !isDeviceOffline()) {
                             downloadBitmapFromUrl(highResArtUrl)
@@ -3734,7 +3738,8 @@ class BlurVideoWallpaperService : WallpaperService() {
             rawArtist: String,
             primaryArtist: String,
             album: String,
-            title: String
+            title: String,
+            lookup: ArtistAlbumLookup
         ): ItunesCandidate? {
             if (isDeviceOffline()) return null
 
@@ -3752,9 +3757,8 @@ class BlurVideoWallpaperService : WallpaperService() {
             )
 
             val confidenceThreshold = if (editionQualifiers.isNotEmpty()) 130 else 80
-            if (bestCandidate != null && bestCandidate.score >= confidenceThreshold) {
-                return bestCandidate
-            }
+            fun ItunesCandidate.isConfident() = score >= confidenceThreshold && artworkUrl.isNotBlank()
+            if (bestCandidate?.isConfident() == true) return bestCandidate
 
             if (isDeviceOffline()) return bestCandidate
 
@@ -3791,7 +3795,25 @@ class BlurVideoWallpaperService : WallpaperService() {
                 }
             }
 
-            return bestCandidate
+            // Song search can omit a release that is present in the artist's discography.
+            // Only try the local storefront, and don't add requests to a network outage.
+            if (bestCandidate?.isConfident() == true || artworkRequest.get()?.receivedSongResults != true) return bestCandidate
+            val release = lookup.find(rawArtist, album, title, getItunesCountryOrder().first()) { url ->
+                if (lookup.generation != searchGeneration || offlineOnlyMode || isDeviceOffline() ||
+                    isAutoSlowOfflineActive()
+                ) return@find emptyList()
+                try {
+                    val bytes = getArtworkBytes(url, 5000, 1024 * 1024) ?: return@find emptyList()
+                    ArtistAlbumLookup.parse(bytes)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            } ?: return bestCandidate
+            return ItunesCandidate(
+                collectionViewUrl = release.collectionUrl,
+                artworkUrl = CoverSettings.catalogSize(release.artworkUrl, coverLimit),
+                score = confidenceThreshold
+            )
         }
 
         private fun fetchBestItunesCandidate(
@@ -3844,6 +3866,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 val body = getArtworkBytes(url, 5000, 1024 * 1024)?.toString(Charsets.UTF_8) ?: return null
                 val json = JSONObject(body)
                 val results = json.optJSONArray("results") ?: return null
+                artworkRequest.get()?.receivedSongResults = true
 
                 val expAlbumFull = normalizeFull(album)
                 val expTitleFull = normalizeFull(title)
