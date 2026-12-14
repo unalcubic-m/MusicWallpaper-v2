@@ -29,26 +29,38 @@ internal class ArtistAlbumLookup(val generation: Int) {
         attempted = true
 
         val term = URLEncoder.encode(primary, "UTF-8")
-        val artists = fetch("https://itunes.apple.com/search?term=$term&country=$country&entity=musicArtist&limit=5")
+        val artists = fetch("https://itunes.apple.com/search?term=$term&country=$country&entity=musicArtist&limit=$MAX_ARTISTS")
         val name = key(primary)
-        val id = artists.filter { it.type == "artist" && it.artistId > 0 && key(it.artistName) == name }
-            .map { it.artistId }.distinct().singleOrNull() ?: return null
+        val ids = artists.filter { it.type == "artist" && it.artistId > 0 && key(it.artistName) == name }
+            .map { it.artistId }.distinct().take(MAX_ARTISTS)
+        if (ids.isEmpty()) return null
 
-        val releases = fetch("https://itunes.apple.com/lookup?id=$id&country=$country&entity=album&limit=100")
+        // Look up all namesakes in the same request. Search order cannot identify the artist.
+        val batch = ids.joinToString(",")
+        val releases = fetch("https://itunes.apple.com/lookup?id=$batch&country=$country&entity=album&limit=100")
         val expected = key(album.ifBlank { title })
-        val candidates = releases.filter {
-            it.type == "collection" && it.artworkUrl.isNotBlank() && it.credits(id, name)
-        }
         // Preserve editions, remixes and live recordings. Only relax Apple's format suffix.
-        val exact = if (album.isBlank()) emptyList() else candidates.filter { key(it.album) == expected }
-        val matches = exact.ifEmpty {
-            candidates.filter {
-                val actual = key(it.album)
-                if (album.isBlank()) actual == "$expected - single"
-                else actual.replace(formatSuffix, "") == expected
-            }
+        val matches = releases.filter {
+            if (it.type != "collection") return@filter false
+            val actual = key(it.album)
+            if (album.isBlank()) actual == "$expected - single"
+            else actual == expected || actual.replace(formatSuffix, "") == expected
         }
-        match = matches.distinctBy { it.artworkUrl }.singleOrNull()
+        match = if (ids.size == 1) {
+            val id = ids.single()
+            val candidates = matches.filter { it.artworkUrl.isNotBlank() && it.credits(id, name) }
+            val exact = candidates.filter { key(it.album) == expected }
+            exact.ifEmpty { candidates }.distinctBy { it.artworkUrl }.singleOrNull()
+        } else {
+            // A shared cover or a missing thumbnail must not hide competing releases.
+            val release = matches.distinct().singleOrNull() ?: return null
+            if (release.artistId !in ids || release.artworkUrl.isBlank()) return null
+            if (credit != primary) {
+                val contributors = release.artistName.split(',', '&').map(::key)
+                if (!credit.split(',').all { key(it) in contributors }) return null
+            }
+            release
+        }
         return match
     }
 
@@ -60,6 +72,7 @@ internal class ArtistAlbumLookup(val generation: Int) {
     }
 
     companion object {
+        private const val MAX_ARTISTS = 5
         private val spaces = Regex("""\s+""")
         private val feature = Regex("""\s+(?:feat|ft)\.?\s+""", RegexOption.IGNORE_CASE)
         private val formatSuffix = Regex("""\s+[-–—]\s+(?:single|ep)$""")

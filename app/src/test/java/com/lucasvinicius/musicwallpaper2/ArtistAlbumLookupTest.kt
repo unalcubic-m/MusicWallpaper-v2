@@ -43,6 +43,14 @@ class ArtistAlbumLookupTest {
         assertEquals(joint, match("Night Drive EP", joint))
     }
 
+    @Test fun acceptsASoleArtistWhenTheSingleOmitsATrackCollaborator() {
+        val single = release.copy(artistName = "North Star", album = "Moon - Single")
+        val result = ArtistAlbumLookup(1).find("North Star, Luna", "Moon", "Moon", "tr") { url ->
+            if (url.contains("/search?")) listOf(artist) else listOf(single)
+        }
+        assertEquals(single, result)
+    }
+
     @Test fun neverSubstitutesAnotherArtistEditionOrSameNamedTrack() {
         assertNull(match("Night Drive EP", release.copy(artistId = 3, artistName = "North Star Tribute")))
         assertNull(match("Night Drive EP (Deluxe)", release))
@@ -83,7 +91,55 @@ class ArtistAlbumLookupTest {
         }
     }
 
-    @Test fun skipsMissingMetadataAndStopsAfterAnAmbiguousArtist() {
+    @Test fun batchesNamesakesOnceAndSelectsTheAlbumEvenWhenTheSongHasItsOwnSingle() {
+        val calls = mutableListOf<String>()
+        val lookup = ArtistAlbumLookup(1)
+        val album = release.copy(artistName = "North Star", album = "Starlight")
+        val single = album.copy(album = "Moon - Single", artworkUrl = "single")
+        val other = artist.copy(artistId = 1, artistName = "NORTH STAR")
+        repeat(3) {
+            val result = lookup.find("North Star", "Starlight", "Moon", "tr") { url ->
+                calls += url
+                if (url.contains("/search?")) {
+                    listOf(
+                        other, artist.copy(artistId = 2, artistName = "Northstar"),
+                        artist, other, artist.copy(artistId = 0)
+                    )
+                } else {
+                    listOf(other, album.copy(artistId = 1, album = "Starlight (Live)"), artist, single, album)
+                }
+            }
+            assertEquals(album, result)
+        }
+        assertEquals(listOf(
+            "https://itunes.apple.com/search?term=North+Star&country=tr&entity=musicArtist&limit=5",
+            "https://itunes.apple.com/lookup?id=1,4500000000&country=tr&entity=album&limit=100"
+        ), calls)
+    }
+
+    private fun matchNamesakes(vararg albums: ArtistAlbumLookup.Entry) =
+        ArtistAlbumLookup(1).find("North Star, Luna", "Moon", "Moon", "us") { url ->
+            if (url.contains("/search?")) listOf(artist, artist.copy(artistId = 1)) else albums.toList()
+        }
+
+    @Test fun findsTheUniqueJointSingleAmongNamesakes() {
+        val single = release.copy(album = "Moon - Single")
+        assertEquals(single, matchNamesakes(single, single))
+        assertNull(matchNamesakes(single.copy(artistId = 99, artistName = "Luna & North Star")))
+        assertNull(matchNamesakes(single.copy(artistName = "North Star & Sol")))
+        assertNull(matchNamesakes(single.copy(artistName = "North Star")))
+    }
+
+    @Test fun refusesCompetingReleasesEvenWhenTheArtworkOrAlbumFormattingMatches() {
+        val single = release.copy(album = "Moon - Single")
+        val competing = single.copy(artistId = 1, collectionUrl = "other-release")
+        assertNull(matchNamesakes(single, competing))
+        assertNull(matchNamesakes(single, competing.copy(album = "Moon", artworkUrl = "other")))
+        assertNull(matchNamesakes(single, single.copy(collectionUrl = "another-release")))
+        assertNull(matchNamesakes(single, competing.copy(artworkUrl = "")))
+    }
+
+    @Test fun skipsMissingMetadataAndCachesAnEmptyBatch() {
         val lookup = ArtistAlbumLookup(1)
         assertNull(lookup.find("", "Moon", "Moon", "us") { error("No artist") })
         assertNull(lookup.find("North Star", "", "", "us") { error("No release") })
@@ -91,9 +147,9 @@ class ArtistAlbumLookupTest {
         repeat(2) {
             assertNull(lookup.find("North Star", "Moon", "Moon", "us") {
                 requests++
-                listOf(artist, artist.copy(artistId = 1))
+                if (it.contains("/search?")) listOf(artist, artist.copy(artistId = 1)) else emptyList()
             })
         }
-        assertEquals(1, requests)
+        assertEquals(2, requests)
     }
 }
