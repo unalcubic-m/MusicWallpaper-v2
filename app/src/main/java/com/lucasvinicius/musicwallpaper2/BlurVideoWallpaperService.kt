@@ -83,6 +83,11 @@ import kotlin.math.max
 @OptIn(UnstableApi::class)
 class BlurVideoWallpaperService : WallpaperService() {
 
+    // The synchronous OkHttp calls for each lookup share only their own response state.
+    private class ArtworkRequest(val generation: Int) {
+        var receivedResponse = false
+    }
+
     private data class ItunesCandidate(
         val collectionViewUrl: String,
         val artworkUrl: String,
@@ -649,7 +654,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         private var bestStillPixels = 0L
         private var checkedLocalUris = emptyList<String>()
         @Volatile private var currentPlayer = ""
-        private val requestGeneration = ThreadLocal<Int>()
+        private val artworkRequest = ThreadLocal<ArtworkRequest>()
         private val listenerComponent by lazy {
             ComponentName(this@BlurVideoWallpaperService, MusicNotificationListener::class.java)
         }
@@ -754,7 +759,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         private val artworkPrefs by lazy { getSharedPreferences("wallpaper_prefs", MODE_PRIVATE) }
         private val artworkClient by lazy {
             ArtworkPolicy.client {
-                val generation = requestGeneration.get()
+                val generation = artworkRequest.get()?.generation
                 if ((generation != null && generation != searchGeneration) ||
                     !PlayerPolicy.read(artworkPrefs).permits(currentPlayer) || !hasMediaAccess()
                 ) ArtworkPolicy.OFFLINE else ArtworkPolicy.mode(artworkPrefs)
@@ -762,8 +767,6 @@ class BlurVideoWallpaperService : WallpaperService() {
         }
         @Volatile
         private var slowNetworkCircuitUntilMs: Long = 0L
-        @Volatile
-        private var lastAnyHttpResponseRealtimeMs: Long = 0L
         private val slowNetworkCooldownMs = 30_000L
 
         private var wifiOnlyAnimatedMode: Boolean = false
@@ -871,14 +874,9 @@ class BlurVideoWallpaperService : WallpaperService() {
         private var isEngineVisible = false
         private var currentPlayingM3u8Url: String? = null
 
-        // Controle de economia de dados com a tela apagada (adiamento seguro de vídeo e buscas online)
+        // Artwork can be prepared while hidden. Video decoding waits for a visible surface.
         private var pendingM3u8Url: String? = null
         private var pendingVideoAllowCrossfade: Boolean = true
-        private var pendingOnlineFetchTrackKey: String = ""
-        private var pendingOnlineFetchArtist: String = ""
-        private var pendingOnlineFetchAlbum: String = ""
-        private var pendingOnlineFetchTitle: String = ""
-        private var pendingOnlineFetchArtUri: String = ""
         private var forceOnlineReloadWhileAppOpen: Boolean = false
 
         private var currentTrackKey: String = ""
@@ -886,6 +884,13 @@ class BlurVideoWallpaperService : WallpaperService() {
         private var isUsingOnlineCover = false
         private var isSearchInProgress = false
         private var hasUpdatedCoverForCurrentTrack = false
+        private var resumeArtworkChecks = false
+        private val artworkProgress get() = ArtworkProgress(
+            hasCover = hasUpdatedCoverForCurrentTrack,
+            usingOnline = isUsingOnlineCover,
+            pendingVideo = pendingM3u8Url != null,
+            searching = isSearchInProgress
+        )
 
         // Assinaturas para controle de atualização tardia da capa da notificação (Bitmap e URI)
         private var lastNotificationBitmapSignature: Int = 0
@@ -943,8 +948,8 @@ class BlurVideoWallpaperService : WallpaperService() {
         )
         private lateinit var vertexBuffer: FloatBuffer
 
-        private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-            setupMediaControllers(controllers)
+        private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener {
+            checkCurrentMusic()
         }
 
         private val wallpaperUpdatesReceiver = object : BroadcastReceiver() {
@@ -968,7 +973,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                             val wasInStandby = (displayMode == 0 || displayMode == 3) && currentTrackKey.isEmpty()
                             mainHandler.removeCallbacks(pauseCoverFreezeRunnable)
                             isMusicPlaybackPaused = false
-                            clearPendingDeferredPlayback()
+                            pendingM3u8Url = null
                             stopActiveVideoPlayback(clearHomeFrame = true)
                             currentPlayingM3u8Url = null
                             clearAllArtworkCaches {
@@ -997,7 +1002,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                             val cacheLimitChanged = (prevCacheLimitMb != artworkCacheLimitMb)
                             if (prevSearchMode != searchMode || prevWifiOnly != wifiOnlyAnimatedMode) {
                                 slowNetworkCircuitUntilMs = 0L
-                                clearPendingDeferredPlayback()
+                                pendingM3u8Url = null
                                 currentTrackKey = ""
                             } else if (!cacheLimitChanged &&
                                 prevForceSquare != userForceSquareCover &&
@@ -1033,6 +1038,9 @@ class BlurVideoWallpaperService : WallpaperService() {
                         Intent.ACTION_USER_PRESENT,
                         Intent.ACTION_SCREEN_OFF,
                         Intent.ACTION_SCREEN_ON -> {
+                            if (intent.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED && !isEngineVisible) {
+                                if (canPrepareArtwork()) checkCurrentMusic() else suspendArtworkRequests()
+                            }
                             syncLockAndHomeState()
                             updateStaticZoomLoopState()
                             updateHomeFluidLoopState()
@@ -1071,7 +1079,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     loadHomeWallpaperToOpenGL()
                     showDefaultWallpaper()
                     syncLockAndHomeState(immediate = true)
-                    startListeningToMusic()
+                    checkCurrentMusic()
                 } catch (e: Throwable) {
                     Log.e("BlurWallpaper", "Erro em onSurfaceCreated")
                 }
@@ -1143,7 +1151,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     stopParallaxLoop()
                     unregisterGyro()
                     resetParallaxState()
-                    cancelDelayedVerifications()
+                    if (!canPrepareArtwork()) suspendArtworkRequests()
                     homeFadeAnimator?.cancel()
                     offsetSlideAnimator?.cancel()
                     trackFadeAnimator?.cancel()
@@ -1179,7 +1187,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 stopParallaxLoop()
                 unregisterGyro()
                 resetParallaxState()
-                clearPendingDeferredPlayback()
+                pendingM3u8Url = null
                 homeFadeAnimator?.cancel()
                 offsetSlideAnimator?.cancel()
                 trackFadeAnimator?.cancel()
@@ -1194,6 +1202,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                 unregisterUpdatesReceiver()
                 stopListeningToMusic()
                 currentPlayer = ""
+                currentTrackKey = ""
+                isSearchInProgress = false
                 searchGeneration++
                 artworkClient.dispatcher.cancelAll()
                 releasePlayer()
@@ -1376,7 +1386,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
             mainHandler.removeCallbacks(pauseCoverFreezeRunnable)
             isMusicPlaybackPaused = false
-            clearPendingDeferredPlayback()
+            pendingM3u8Url = null
             cancelDelayedVerifications()
             stopActiveVideoPlayback(clearHomeFrame = true)
             currentPlayingM3u8Url = null
@@ -1412,6 +1422,8 @@ class BlurVideoWallpaperService : WallpaperService() {
         private fun recreatePlayerForUpdatedCacheLimit() {
             val prevRole = activeVideoRole
             val prevM3u8 = currentPlayingM3u8Url
+            val prevGeneration = searchGeneration
+            val prevTrackKey = currentTrackKey
             val prevHomeVideo = if (prevRole == VIDEO_ROLE_HOME) resolveActiveHomeVideo() else null
             val prevStandbyVideo = if (prevRole == VIDEO_ROLE_STANDBY) getValidStandbyVideo() else null
 
@@ -1430,13 +1442,13 @@ class BlurVideoWallpaperService : WallpaperService() {
                 // Inicializa o SimpleCache em background para aplicar eventual evicção LRU sem travar a UI
                 getOrCreateVideoCache()
                 mainHandler.post {
-                    if (decoderSurface != null && eglDisplay != EGL14.EGL_NO_DISPLAY) {
-                        initPlayer()
-                    }
+                    if (decoderSurface == null || eglDisplay == EGL14.EGL_NO_DISPLAY) return@post
+                    initPlayer()
                     when (prevRole) {
                         VIDEO_ROLE_MUSIC -> {
                             val targetUrl = prevM3u8
-                            if (!targetUrl.isNullOrEmpty() &&
+                            if (prevGeneration == searchGeneration && prevTrackKey == currentTrackKey &&
+                                !targetUrl.isNullOrEmpty() &&
                                 !offlineOnlyMode &&
                                 !shouldBlockAnimatedForNetwork() &&
                                 !isAutoSlowOfflineActive()
@@ -1471,21 +1483,12 @@ class BlurVideoWallpaperService : WallpaperService() {
             }
         }
 
-        private fun clearPendingDeferredPlayback() {
-            pendingM3u8Url = null
-            pendingOnlineFetchTrackKey = ""
-            pendingOnlineFetchArtist = ""
-            pendingOnlineFetchAlbum = ""
-            pendingOnlineFetchTitle = ""
-            pendingOnlineFetchArtUri = ""
-        }
-
         private fun resumeDeferredPlaybackIfNeeded() {
             if (!isEngineVisible) return
 
             val onHomeStatic = shouldShowHomeStaticOverride()
 
-            if (currentTrackKey.isEmpty()) {
+            if (currentTrackKey.isEmpty() || (pendingStandbyVideo && artworkProgress.missingCover)) {
                 if (!onHomeStatic && pendingStandbyVideo && isStandbyVideoConfigured() && !isBatterySaverActive()) {
                     pendingStandbyVideo = false
                     showDefaultWallpaper(forceRestartStandbyVideo = true)
@@ -1498,41 +1501,26 @@ class BlurVideoWallpaperService : WallpaperService() {
             // Se estamos na Tela Inicial em "Apenas Tela de Bloqueio", mantém o stream .m3u8 adiado até voltar ao Bloqueio
             if (lockscreenOnlyMode && onHomeStatic) return
 
-            val deferredUrl = pendingM3u8Url
-            if (!deferredUrl.isNullOrEmpty()) {
-                if (!shouldBlockAnimatedForNetwork() && !isAutoSlowOfflineActive()) {
-                    pendingM3u8Url = null
-                    isUsingOnlineCover = true
-                    startVideoPlayback(deferredUrl, allowCrossfade = pendingVideoAllowCrossfade)
-                    return
-                } else {
-                    pendingM3u8Url = null
-                }
-            }
-
-            if (pendingOnlineFetchTrackKey.isNotEmpty() &&
-                pendingOnlineFetchTrackKey == currentTrackKey &&
-                !isUsingOnlineCover &&
-                !isSearchInProgress
-            ) {
-                val tk = pendingOnlineFetchTrackKey
-                val ar = pendingOnlineFetchArtist
-                val al = pendingOnlineFetchAlbum
-                val ti = pendingOnlineFetchTitle
-                val au = pendingOnlineFetchArtUri
-                clearPendingDeferredPlayback()
-                fetchCoverForTrack(tk, ar, al, ti, au, searchGeneration, retryStage = 0)
-                scheduleDelayedVerifications(tk, ar, al, ti, au, searchGeneration)
+            val deferredUrl = pendingM3u8Url ?: return
+            pendingM3u8Url = null
+            if (!shouldBlockAnimatedForNetwork() && !isAutoSlowOfflineActive()) {
+                isUsingOnlineCover = true
+                startVideoPlayback(deferredUrl, allowCrossfade = pendingVideoAllowCrossfade)
+            } else if (!hasUpdatedCoverForCurrentTrack) {
+                // Network policy may have changed while this video was deferred.
+                isUsingOnlineCover = false
+                resumeArtworkChecks = true
+                checkCurrentMusic()
             }
         }
 
         private fun loadDiskStaticWhileHidden(trackKey: String, generation: Int) {
             thread {
                 val diskBmp = loadStaticCoverFromDisk(trackKey, decodeEdge, allowCellularTemporary = true) ?: return@thread
-                putStaticCoverInRam(trackKey, diskBmp)
                 mainHandler.post {
                     if (generation != searchGeneration || currentTrackKey != trackKey) return@post
-                    if (displayMode == 2 || isUsingOnlineCover) return@post
+                    putStaticCoverInRam(trackKey, diskBmp)
+                    if (activeVideoRole == VIDEO_ROLE_MUSIC || isUsingOnlineCover) return@post
                     hasUpdatedCoverForCurrentTrack = true
                     updateCoverColorsForPixelLockscreen(diskBmp)
                     uploadStaticBitmapToOpenGL(diskBmp, isDefaultFullWallpaper = false)
@@ -1647,12 +1635,24 @@ class BlurVideoWallpaperService : WallpaperService() {
             mainHandler.removeCallbacks(homeFluidRunnable)
         }
 
-        private fun isBatterySaverActive(): Boolean {
-            if (!pauseOnBatterySaver) return false
-            return try {
-                powerManager?.isPowerSaveMode == true
-            } catch (_: Throwable) {
-                false
+        private fun isBatterySaverActive() = pauseOnBatterySaver && powerManager?.isPowerSaveMode == true
+
+        // The animation preference is independent of Android's background power policy.
+        private fun canPrepareArtwork() = PlayerArtwork.canPrepare(
+            visible = isEngineVisible, preview = isPreview, powerSave = powerManager?.isPowerSaveMode == true
+        )
+
+        private fun suspendArtworkRequests() {
+            // Keep the track and any usable texture. Even between retries there may be
+            // unfinished work to resume if the player reports the same track on wake.
+            if (artworkProgress.resumeAfterSuspension) resumeArtworkChecks = true
+            cancelDelayedVerifications()
+            searchGeneration++
+            checkedLocalUris = emptyList()
+            lastAttemptedArtUriForTrack = ""
+            if (isSearchInProgress) {
+                artworkClient.dispatcher.cancelAll()
+                isSearchInProgress = false
             }
         }
 
@@ -1902,7 +1902,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
         private fun resumeLockscreenContentAfterHomeVideo() {
             if (!isEngineVisible) return
-            if (currentTrackKey.isEmpty()) {
+            if (currentTrackKey.isEmpty() || (pendingStandbyVideo && artworkProgress.missingCover)) {
                 if (isStandbyVideoConfigured() && !isBatterySaverActive()) {
                     if (activeVideoRole == VIDEO_ROLE_STANDBY && displayMode == 3) {
                         if (!awaitingFirstVideoFrame && exoPlayer?.isPlaying == false) {
@@ -2015,7 +2015,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                 val homeVideoFile = if (onHomeNow) resolveActiveHomeVideo() else null
 
-                if (immediate || lockscreenOnlyMode || !allowsMotion()) {
+                if (!isEngineVisible || immediate || lockscreenOnlyMode || !allowsMotion()) {
                     homeFadeAnimator?.cancel()
                     wasOnHomeScreen = onHomeNow
                     homeTransitionAlpha = targetAlpha
@@ -2068,7 +2068,9 @@ class BlurVideoWallpaperService : WallpaperService() {
                     }
                     updateStaticZoomLoopState()
                     updateGyroRegistration()
-                    drawFrame(updateTex = false, forceBlurPass = onHomeNow && homeUseAlbumBlur && !hasReadyHomeBlur())
+                    if (isEngineVisible) {
+                        drawFrame(updateTex = false, forceBlurPass = onHomeNow && homeUseAlbumBlur && !hasReadyHomeBlur())
+                    }
                     updateHomeFluidLoopState()
                     return
                 }
@@ -2193,7 +2195,7 @@ class BlurVideoWallpaperService : WallpaperService() {
             currentPlayer = ""
             searchGeneration++
             artworkClient.dispatcher.cancelAll()
-            clearPendingDeferredPlayback()
+            pendingM3u8Url = null
             cancelDelayedVerifications()
             currentTrackKey = ""
             isSearchInProgress = false
@@ -2220,7 +2222,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 }
                 searchGeneration++
                 cancelDelayedVerifications()
-                clearPendingDeferredPlayback()
+                pendingM3u8Url = null
                 isSearchInProgress = false
                 currentTrackKey = ""
                 stalePreviousTrackSignature = 0
@@ -2324,20 +2326,13 @@ class BlurVideoWallpaperService : WallpaperService() {
                 playerPolicy = newPolicy
                 clearControllerCallbacks()
                 if (currentPlayer.isNotEmpty() && !newPolicy.permits(currentPlayer)) forgetPlayer()
-                if (mediaSessionManager != null && hasMediaAccess()) {
-                    try {
-                        setupMediaControllers(mediaSessionManager?.getActiveSessions(listenerComponent))
-                    } catch (_: SecurityException) {
-                        forgetPlayer()
-                    }
-                }
             }
             val newMode = ArtworkPolicy.mode(prefs)
             if (newMode != searchMode) {
                 searchMode = newMode
                 searchGeneration++
                 cancelDelayedVerifications()
-                clearPendingDeferredPlayback()
+                pendingM3u8Url = null
                 isSearchInProgress = false
                 currentTrackKey = ""
                 if (offlineOnlyMode) {
@@ -2388,24 +2383,27 @@ class BlurVideoWallpaperService : WallpaperService() {
             } catch (_: Throwable) {}
         }
 
-        private fun startListeningToMusic() {
-            try {
-                val componentName = ComponentName(this@BlurVideoWallpaperService, MusicNotificationListener::class.java)
-                mediaSessionManager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
-                mediaSessionManager?.addOnActiveSessionsChangedListener(sessionListener, componentName, mainHandler)
-                val controllers = mediaSessionManager?.getActiveSessions(componentName)
-                setupMediaControllers(controllers)
-            } catch (_: SecurityException) {
-                showDefaultWallpaper()
-            } catch (e: Throwable) {
-                Log.e("BlurWallpaper", "Erro ao iniciar ouvinte de música")
+        private fun selectedControllers(): List<MediaController> {
+            // Access may have been granted after the wallpaper surface was created.
+            val manager = mediaSessionManager ?: getSystemService(MediaSessionManager::class.java).also {
+                it.addOnActiveSessionsChangedListener(sessionListener, listenerComponent, mainHandler)
+                mediaSessionManager = it
             }
+            val controllers = manager.getActiveSessions(listenerComponent).filter { playerPolicy.permits(it.packageName) }
+            // getActiveSessions can return fresh wrappers for the same sessions.
+            if (controllers.size != controllerCallbacks.size || controllers.any { active ->
+                    controllerCallbacks.keys.none { it.sessionToken == active.sessionToken }
+                }) {
+                setupMediaControllers(controllers)
+            }
+            return controllers
         }
 
         private fun stopListeningToMusic() {
             try {
                 mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionListener)
             } catch (_: Throwable) {}
+            mediaSessionManager = null
             clearControllerCallbacks()
         }
 
@@ -2418,15 +2416,9 @@ class BlurVideoWallpaperService : WallpaperService() {
             controllerCallbacks.clear()
         }
 
-        private fun setupMediaControllers(controllers: List<MediaController>?) {
+        private fun setupMediaControllers(controllers: List<MediaController>) {
             clearControllerCallbacks()
-            if (controllers.isNullOrEmpty()) {
-                scheduleNoMusicFallback()
-                return
-            }
-
             for (controller in controllers) {
-                if (!playerPolicy.permits(controller.packageName)) continue
                 val callback = object : MediaController.Callback() {
                     override fun onMetadataChanged(metadata: MediaMetadata?) {
                         checkCurrentMusic()
@@ -2440,7 +2432,6 @@ class BlurVideoWallpaperService : WallpaperService() {
                     controllerCallbacks[controller] = callback
                 } catch (_: Throwable) {}
             }
-            checkCurrentMusic()
         }
 
         private fun isActivePlaybackState(state: Int?): Boolean {
@@ -2483,7 +2474,7 @@ class BlurVideoWallpaperService : WallpaperService() {
         // Look for better local art even when the player has already supplied a thumbnail.
         // Resolve only the same trusted MediaStore paths used by the offline fallback.
         private fun checkLocalUpgrades(uris: List<String>, key: String, generation: Int) {
-            if (uris.isEmpty() || uris == checkedLocalUris || !isEngineVisible) return
+            if (uris.isEmpty() || uris == checkedLocalUris || !canPrepareArtwork()) return
             checkedLocalUris = uris
             val initialPixels = bestStillPixels
             val cap = decodeEdge.toLong() * decodeEdge
@@ -2557,33 +2548,33 @@ class BlurVideoWallpaperService : WallpaperService() {
             generation: Int
         ) {
             cancelDelayedVerifications()
-            if (!isEngineVisible) return
+            if (!canPrepareArtwork()) return
 
-            val check2s = Runnable {
-                twoSecCheckRunnable = null
-                if (!isEngineVisible || generation != searchGeneration || currentTrackKey != trackKey) return@Runnable
-                if (isUsingOnlineCover) return@Runnable
+            fun stillCurrent() = generation == searchGeneration && currentTrackKey == trackKey &&
+                !isMusicPlaybackPaused && !isUsingOnlineCover && canPrepareArtwork()
+
+            fun verify(deadline: Boolean) {
+                if (!stillCurrent()) return
                 checkCurrentMusic()
-                if (!offlineOnlyMode && !isAutoSlowOfflineActive() && !isUsingOnlineCover && !isSearchInProgress) {
-                    fetchCoverForTrack(trackKey, artist, album, title, artUri, generation, retryStage = 1)
+                if (!stillCurrent()) return
+                val progress = artworkProgress
+                if (progress.canSearch && !offlineOnlyMode && !isAutoSlowOfflineActive()) {
+                    fetchCoverForTrack(trackKey, artist, album, title, artUri, generation)
+                }
+                // Bound how long the previous track can remain visible. A late result
+                // for this track can still replace standby, even on a slow connection.
+                if (deadline && progress.missingCover && (displayMode == 1 || displayMode == 2)) {
+                    showDefaultWallpaper()
                 }
             }
 
+            val check2s = Runnable {
+                twoSecCheckRunnable = null
+                verify(deadline = false)
+            }
             val check4s = Runnable {
                 fourSecCheckRunnable = null
-                if (!isEngineVisible || generation != searchGeneration || currentTrackKey != trackKey) return@Runnable
-                if (isUsingOnlineCover) return@Runnable
-                checkCurrentMusic()
-                if (!offlineOnlyMode && !isAutoSlowOfflineActive() && !isUsingOnlineCover && !isSearchInProgress) {
-                    fetchCoverForTrack(trackKey, artist, album, title, artUri, generation, retryStage = 2)
-                } else if ((offlineOnlyMode || isAutoSlowOfflineActive()) && !hasUpdatedCoverForCurrentTrack) {
-                    if (!offlineOnlyMode && !isDeviceOffline() && artUri.isNotEmpty() && artUri != lastAttemptedArtUriForTrack) {
-                        lastAttemptedArtUriForTrack = artUri
-                        loadArtUriFallbackAsync(trackKey, artUri, generation)
-                    } else if (offlineOnlyMode || isDeviceOffline()) {
-                        showDefaultWallpaper()
-                    }
-                }
+                verify(deadline = true)
             }
 
             twoSecCheckRunnable = check2s
@@ -2594,16 +2585,15 @@ class BlurVideoWallpaperService : WallpaperService() {
 
         private fun checkCurrentMusic() {
             try {
+                if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglSurface == EGL14.EGL_NO_SURFACE) return
                 if (!hasMediaAccess()) {
                     if (currentPlayer.isNotEmpty()) forgetPlayer()
-                    clearControllerCallbacks()
+                    stopListeningToMusic()
                     return
                 }
-                val componentName = ComponentName(this@BlurVideoWallpaperService, MusicNotificationListener::class.java)
-                val controllers = mediaSessionManager?.getActiveSessions(componentName) ?: controllerCallbacks.keys.toList()
-
-                val playingController = controllers.firstOrNull {
-                    playerPolicy.permits(it.packageName) && isActivePlaybackState(it.playbackState?.state)
+                if (!canPrepareArtwork() && !forceOnlineReloadWhileAppOpen) return
+                val playingController = selectedControllers().firstOrNull {
+                    isActivePlaybackState(it.playbackState?.state)
                 }
 
                 if (playingController == null) {
@@ -2645,7 +2635,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
                 ).map { it.trim() }.filter(::isLocalArtUri).distinct()
                 val rawArtUri = localUris.firstOrNull().orEmpty()
-                val rawBitmap = metadata.embeddedArt()
+                val rawBitmap = metadata.embeddedArt(currentPlayer)
 
                 var title = rawTitle
                 var artist = rawArtist
@@ -2667,6 +2657,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                 }
 
                 mainHandler.removeCallbacks(pauseCoverFreezeRunnable)
+                val resumeChecks = resumeArtworkChecks || (isMusicPlaybackPaused && artworkProgress.missingCover)
+                resumeArtworkChecks = false
                 isMusicPlaybackPaused = false
                 if (isWaitingForPauseDelay) {
                     mainHandler.removeCallbacks(noMusicDelayRunnable)
@@ -2679,15 +2671,18 @@ class BlurVideoWallpaperService : WallpaperService() {
                 val newKey = hashTrackKey("$coverLimit|$currentPlayer|$artist|$album|$title")
                 if (newKey != currentTrackKey) {
                     val previousTrackKey = currentTrackKey
+                    // A late first frame from the last song must not mark this one covered.
+                    if (activeVideoRole == VIDEO_ROLE_MUSIC) stopActiveVideoPlayback()
                     currentTrackKey = newKey
                     bestStillPixels = 0L
                     checkedLocalUris = emptyList()
                     searchGeneration++
                     val currentGen = searchGeneration
+                    isSearchInProgress = false
                     isUsingOnlineCover = false
                     hasUpdatedCoverForCurrentTrack = false
                     lastAttemptedArtUriForTrack = ""
-                    clearPendingDeferredPlayback()
+                    pendingM3u8Url = null
                     cancelDelayedVerifications()
 
                     if (previousTrackKey.isNotEmpty() && lastNotificationBitmapSignature != 0) {
@@ -2701,7 +2696,6 @@ class BlurVideoWallpaperService : WallpaperService() {
                     val blockAnimated = shouldBlockAnimatedForNetwork()
                     val autoSlowOffline = isAutoSlowOfflineActive()
                     val isAutoMode = (searchMode == 1)
-                    val explicitForegroundReload = forceOnlineReloadWhileAppOpen
 
                     currentPlayingM3u8Url = null
 
@@ -2715,7 +2709,12 @@ class BlurVideoWallpaperService : WallpaperService() {
                             uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
                         }
                         checkLocalUpgrades(localUris, newKey, currentGen)
-                        if (offlineOnlyMode) return
+                        if (offlineOnlyMode) {
+                            if (!hasUpdatedCoverForCurrentTrack) {
+                                scheduleDelayedVerifications(newKey, artist, album, title, rawArtUri, currentGen)
+                            }
+                            return
+                        }
                     } else if (offlineOnlyMode) {
                         if (isFreshNotificationBitmap) {
                             hasUpdatedCoverForCurrentTrack = true
@@ -2728,53 +2727,6 @@ class BlurVideoWallpaperService : WallpaperService() {
                         return
                     }
 
-                    // Economia de dados com a tela apagada: aplica capa local/cache imediatamente (0 KB)
-                    // e adia vídeo/busca online até o usuário acender a tela
-                    if (!isEngineVisible && !explicitForegroundReload) {
-                        exoPlayer?.pause()
-
-                        val cachedOnlineBitmap = staticCoverCache[newKey]
-                        if (cachedOnlineBitmap != null) {
-                            hasUpdatedCoverForCurrentTrack = true
-                            updateCoverColorsForPixelLockscreen(cachedOnlineBitmap)
-                            uploadStaticBitmapToOpenGL(cachedOnlineBitmap, isDefaultFullWallpaper = false)
-                        } else if (isFreshNotificationBitmap && coverLimit != CoverSettings.MAX) {
-                            hasUpdatedCoverForCurrentTrack = true
-                            uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
-                        } else if (isLocalArtUri(rawArtUri)) {
-                            lastAttemptedArtUriForTrack = rawArtUri
-                            loadArtUriFallbackAsync(newKey, rawArtUri, currentGen)
-                        } else {
-                            loadDiskStaticWhileHidden(newKey, currentGen)
-                        }
-
-                        if (!blockAnimated && !autoSlowOffline) {
-                            val cachedVariants = m3u8Cache[newKey]
-                            val needsMissingSquareLookup = shouldPreferSquareArtwork() &&
-                                    cachedVariants != null &&
-                                    cachedVariants.squareUrl.isNullOrEmpty()
-                            val preferredCachedUrl = cachedVariants?.let { resolvePreferredM3u8Url(it) }
-                            if (!preferredCachedUrl.isNullOrEmpty() && !needsMissingSquareLookup) {
-                                m3u8Timestamps[newKey] = System.currentTimeMillis()
-                                pendingM3u8Url = preferredCachedUrl
-                                pendingVideoAllowCrossfade = true
-                                return
-                            }
-                        }
-
-                        if (cachedOnlineBitmap != null) {
-                            isUsingOnlineCover = true
-                            return
-                        }
-
-                        pendingOnlineFetchTrackKey = newKey
-                        pendingOnlineFetchArtist = artist
-                        pendingOnlineFetchAlbum = album
-                        pendingOnlineFetchTitle = title
-                        pendingOnlineFetchArtUri = rawArtUri
-                        return
-                    }
-
                     if (!blockAnimated && !autoSlowOffline) {
                         val cachedVariants = m3u8Cache[newKey]
                         val needsMissingSquareLookup = shouldPreferSquareArtwork() &&
@@ -2784,7 +2736,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                         if (!preferredCachedUrl.isNullOrEmpty() && !needsMissingSquareLookup) {
                             // No Modo Auto (offline-first), aplica imediatamente a capa local antes de tentar o vídeo
                             // para evitar tela congelada na música anterior caso os dados móveis estejam bloqueados no sistema
-                            if (isAutoMode) {
+                            if (isAutoMode || !isEngineVisible) {
                                 val cachedStatic = staticCoverCache[newKey]
                                 if (cachedStatic != null) {
                                     hasUpdatedCoverForCurrentTrack = true
@@ -2798,7 +2750,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                                     loadArtUriFallbackAsync(newKey, rawArtUri, currentGen)
                                 }
                             }
-                            isUsingOnlineCover = true
+                            isUsingOnlineCover = isEngineVisible
                             m3u8Timestamps[newKey] = System.currentTimeMillis()
                             startVideoPlayback(preferredCachedUrl)
                             return
@@ -2807,13 +2759,10 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                     val cachedOnlineBitmap = staticCoverCache[newKey]
                     if (cachedOnlineBitmap != null) {
-                        isUsingOnlineCover = true
-                        hasUpdatedCoverForCurrentTrack = true
-                        updateCoverColorsForPixelLockscreen(cachedOnlineBitmap)
-                        uploadStaticBitmapToOpenGL(cachedOnlineBitmap, isDefaultFullWallpaper = false)
+                        applyCatalogCover(cachedOnlineBitmap)
                         return
                     } else if (coverLimit != CoverSettings.MAX &&
-                        (displayMode != 2 || autoSlowOffline || isAutoMode) && isFreshNotificationBitmap) {
+                        (displayMode != 2 || autoSlowOffline || isAutoMode || !isEngineVisible) && isFreshNotificationBitmap) {
                         hasUpdatedCoverForCurrentTrack = true
                         uploadStaticBitmapToOpenGL(safeFallbackBitmap, isDefaultFullWallpaper = false)
                     } else if (coverLimit != CoverSettings.MAX && isAutoMode && !hasUpdatedCoverForCurrentTrack && rawArtUri.isNotEmpty()) {
@@ -2823,9 +2772,15 @@ class BlurVideoWallpaperService : WallpaperService() {
                         }
                     }
 
-                    fetchCoverForTrack(newKey, artist, album, title, rawArtUri, currentGen, retryStage = 0)
+                    fetchCoverForTrack(newKey, artist, album, title, rawArtUri, currentGen)
                     scheduleDelayedVerifications(newKey, artist, album, title, rawArtUri, currentGen)
                 } else {
+                    if (resumeChecks && canPrepareArtwork()) {
+                        if (!offlineOnlyMode && artworkProgress.canSearch) {
+                            fetchCoverForTrack(newKey, artist, album, title, rawArtUri, searchGeneration)
+                        }
+                        scheduleDelayedVerifications(newKey, artist, album, title, rawArtUri, searchGeneration)
+                    }
                     if (coverLimit == CoverSettings.MAX) {
                         if (safeFallbackBitmap != null && (safeFallbackBitmap.pixelCount > bestStillPixels ||
                                 (safeFallbackBitmap.pixelCount == bestStillPixels && !isUsingOnlineCover &&
@@ -2863,6 +2818,9 @@ class BlurVideoWallpaperService : WallpaperService() {
                         exoPlayer?.play()
                     }
                 }
+            } catch (_: SecurityException) {
+                stopListeningToMusic()
+                if (currentPlayer.isNotEmpty()) forgetPlayer()
             } catch (e: Throwable) {
                 Log.e("BlurWallpaper", "Erro ao checar música")
             }
@@ -2946,7 +2904,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 mainHandler.removeCallbacks(pauseCoverFreezeRunnable)
                 isMusicPlaybackPaused = false
                 cancelDelayedVerifications()
-                clearPendingDeferredPlayback()
+                pendingM3u8Url = null
                 currentTrackKey = ""
                 currentPlayingM3u8Url = null
                 isUsingOnlineCover = false
@@ -3091,7 +3049,7 @@ class BlurVideoWallpaperService : WallpaperService() {
             hasStaticTexture = false
             updateGyroRegistration()
             syncLockAndHomeState()
-            if (!keepHomeVideoRunning) {
+            if (!keepHomeVideoRunning && isEngineVisible) {
                 drawInitialBackground()
             }
         }
@@ -3127,6 +3085,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                 val thumbBmp = loadStandbyThumbnailIntoStaticTexture()
                 if (thumbBmp != null) {
                     uploadStaticBitmapToOpenGL(thumbBmp, isDefaultFullWallpaper = true)
+                } else {
+                    showDefaultStaticWallpaperOnly()
                 }
                 pendingStandbyVideo = true
                 exoPlayer?.pause()
@@ -3233,6 +3193,16 @@ class BlurVideoWallpaperService : WallpaperService() {
             showDefaultStaticWallpaperOnly()
         }
 
+        private fun applyCatalogCover(bitmap: Bitmap) {
+            cancelDelayedVerifications()
+            // A rejected thumbnail must not block later corrections from the player.
+            if (coverLimit == CoverSettings.MAX && bitmap.pixelCount < bestStillPixels) return
+            isUsingOnlineCover = true
+            hasUpdatedCoverForCurrentTrack = true
+            if (coverLimit != CoverSettings.MAX) updateCoverColorsForPixelLockscreen(bitmap)
+            uploadStaticBitmapToOpenGL(bitmap, isDefaultFullWallpaper = false)
+        }
+
         private fun uploadStaticBitmapToOpenGL(bitmap: Bitmap, isDefaultFullWallpaper: Boolean) {
             // Same-track callbacks (disk, player, MediaStore and online) can finish in any order.
             val compareStill = !isDefaultFullWallpaper && coverLimit == CoverSettings.MAX
@@ -3264,7 +3234,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                     pendingStandbyVideo = false
                     currentPlayingM3u8Url = null
                 } else {
-                    pendingM3u8Url = null
+                    if (isEngineVisible) pendingM3u8Url = null
                     currentPlayingM3u8Url = null
                 }
 
@@ -3283,6 +3253,15 @@ class BlurVideoWallpaperService : WallpaperService() {
                 GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
                 bestStillPixels = if (compareStill) bitmap.pixelCount else 0L
                 if (compareStill) updateCoverColorsForPixelLockscreen(bitmap)
+
+                // Prepare the texture once per artwork change. Rebuild the blur and present
+                // the frame on visibility, without animating or swapping buffers in the dark.
+                if (!isEngineVisible) {
+                    hasValidBlurTexture = false
+                    hasValidHomeBlurTexture = false
+                    hasValidFarBlurTexture = false
+                    return
+                }
 
                 updateStaticZoomLoopState(resetPhase = true)
                 updateGyroRegistration()
@@ -3429,6 +3408,7 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                         override fun onPlayerError(error: PlaybackException) {
                             val failedRole = activeVideoRole
+                            if (failedRole == VIDEO_ROLE_NONE) return
                             if (failedRole == VIDEO_ROLE_HOME) {
                                 if (currentLocalVideoPath.isNotEmpty()) {
                                     failedLocalVideoSignature = "$currentLocalVideoPath|$currentLocalVideoModifiedMs"
@@ -3467,7 +3447,10 @@ class BlurVideoWallpaperService : WallpaperService() {
                                         uploadStaticBitmapToOpenGL(cachedStatic, isDefaultFullWallpaper = false)
                                     } else {
                                         checkCurrentMusic()
-                                        if (!hasUpdatedCoverForCurrentTrack) {
+                                        if (failedGen == searchGeneration && failedTrackKey == currentTrackKey &&
+                                            artworkProgress.missingCover) {
+                                            // Discard the failed video mode before the next visibility sync.
+                                            showDefaultWallpaper()
                                             loadDiskStaticWhileHidden(failedTrackKey, failedGen)
                                         }
                                     }
@@ -3615,14 +3598,13 @@ class BlurVideoWallpaperService : WallpaperService() {
             album: String,
             title: String,
             artUri: String,
-            generation: Int,
-            retryStage: Int = 0
+            generation: Int
         ) {
             if (offlineOnlyMode || generation != searchGeneration) return
             isSearchInProgress = true
             thread {
-                requestGeneration.set(generation)
-                val fetchStartMs = SystemClock.elapsedRealtime()
+                val request = ArtworkRequest(generation)
+                artworkRequest.set(request)
                 try {
                     val primaryArtist = artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: artist
 
@@ -3634,15 +3616,11 @@ class BlurVideoWallpaperService : WallpaperService() {
                         allowCellularTemporary = blockAnimated || autoSlowOfflineStart
                     )
                     if (diskStatic != null) {
-                        putStaticCoverInRam(trackKey, diskStatic)
                         mainHandler.post {
-                            isSearchInProgress = false
                             if (generation != searchGeneration || offlineOnlyMode) return@post
-                            isUsingOnlineCover = true
-                            hasUpdatedCoverForCurrentTrack = true
-                            cancelDelayedVerifications()
-                            updateCoverColorsForPixelLockscreen(diskStatic)
-                            uploadStaticBitmapToOpenGL(diskStatic, isDefaultFullWallpaper = false)
+                            putStaticCoverInRam(trackKey, diskStatic)
+                            isSearchInProgress = false
+                            applyCatalogCover(diskStatic)
                         }
                         return@thread
                     }
@@ -3654,8 +3632,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                             null
                         }
                         mainHandler.post {
-                            isSearchInProgress = false
                             if (generation != searchGeneration || offlineOnlyMode) return@post
+                            isSearchInProgress = false
                             isUsingOnlineCover = false
                             if (uriBmp != null) {
                                 hasUpdatedCoverForCurrentTrack = true
@@ -3691,8 +3669,8 @@ class BlurVideoWallpaperService : WallpaperService() {
                         saveM3u8ToDiskCache(trackKey, m3u8Found)
                         val finalVariants = m3u8Found
                         mainHandler.post {
-                            isSearchInProgress = false
                             if (generation != searchGeneration || offlineOnlyMode) return@post
+                            isSearchInProgress = false
                             val selectedUrl = resolvePreferredM3u8Url(finalVariants) ?: return@post
                             cancelDelayedVerifications()
                             if (!isEngineVisible) {
@@ -3721,11 +3699,6 @@ class BlurVideoWallpaperService : WallpaperService() {
                             safeOnlineStatic = makeGlSafeBitmap(uriBmp)
                         }
 
-                        val noServerResponded = (lastAnyHttpResponseRealtimeMs < fetchStartMs)
-                        if (safeOnlineStatic == null && searchMode == 1 && noServerResponded) {
-                            tripSlowNetworkCircuit()
-                        }
-
                         if (generation != searchGeneration || offlineOnlyMode) return@thread
                         if (downloadedStatic != null) {
                             saveStaticCoverToDisk(trackKey, downloadedStatic.first, downloadedStatic.second,
@@ -3734,30 +3707,25 @@ class BlurVideoWallpaperService : WallpaperService() {
 
                         val finalStatic = safeOnlineStatic
                         mainHandler.post {
-                            isSearchInProgress = false
                             if (generation != searchGeneration || offlineOnlyMode) return@post
+                            isSearchInProgress = false
                             if (finalStatic != null) {
-                                isUsingOnlineCover = true
-                                hasUpdatedCoverForCurrentTrack = true
-                                cancelDelayedVerifications()
+                                applyCatalogCover(finalStatic)
                                 notifyArtworkChanged()
-                                updateCoverColorsForPixelLockscreen(finalStatic)
-                                uploadStaticBitmapToOpenGL(finalStatic, isDefaultFullWallpaper = false)
                             } else {
                                 isUsingOnlineCover = false
+                                if (!request.receivedResponse) tripSlowNetworkCircuit()
                                 checkCurrentMusic()
-
-                                if (retryStage >= 2 && !hasUpdatedCoverForCurrentTrack) {
-                                    showDefaultWallpaper()
-                                }
                             }
                         }
                     }
                 } catch (e: Throwable) {
-                    mainHandler.post { isSearchInProgress = false }
+                    mainHandler.post {
+                        if (generation == searchGeneration) isSearchInProgress = false
+                    }
                     Log.e("BlurWallpaper", "Erro ao buscar capa")
                 } finally {
-                    requestGeneration.remove()
+                    artworkRequest.remove()
                 }
             }
         }
@@ -4069,7 +4037,7 @@ class BlurVideoWallpaperService : WallpaperService() {
                 val call = artworkClient.newCall(Request.Builder().url(url).get().build())
                 call.timeout().timeout(getNetworkTimeoutMs(timeout).toLong(), TimeUnit.MILLISECONDS)
                 call.execute().use { response ->
-                    lastAnyHttpResponseRealtimeMs = SystemClock.elapsedRealtime()
+                    artworkRequest.get()?.receivedResponse = true
                     if (response.isRedirect) {
                         val location = response.header("Location") ?: return null
                         url = ArtworkPolicy.albumRedirect(mode, url, location) ?: return null

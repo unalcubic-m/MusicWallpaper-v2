@@ -50,7 +50,40 @@ class DevicePrivacyTest {
             .putBitmap(MediaMetadata.METADATA_KEY_ART, Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888))
             .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
             .build()
-        assertEquals(384, data.embeddedArt()?.width)
+        assertEquals(384, data.embeddedArt("com.spotify.music")?.width)
+    }
+
+    private fun spotifyRecord(): Bitmap {
+        val record = Bitmap.createBitmap(675, 675, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(record)
+        val paint = android.graphics.Paint().apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 56.25f
+            color = 0xffb3b3b3.toInt()
+        }
+        canvas.drawCircle(337.5f, 337.5f, 84.375f, paint)
+        canvas.drawCircle(337.5f, 337.5f, 281.25f, paint)
+        return record
+    }
+
+    @Test fun spotifyRecordNeverCompetesWithActualPlayerArt() {
+        val metadata = MediaMetadata.Builder().putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, spotifyRecord())
+        assertNull(metadata.build().embeddedArt("com.spotify.music"))
+        val art = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        metadata.putBitmap(MediaMetadata.METADATA_KEY_ART, art)
+        assertEquals(300, metadata.build().embeddedArt("com.spotify.music")?.width)
+        assertEquals(675, metadata.build().embeddedArt("other.player")?.width)
+    }
+
+    @Test fun spotifyHardwareArtKeepsOriginalResolutionAndSkipsRecord() {
+        val record = spotifyRecord().copy(Bitmap.Config.HARDWARE, false)
+        val art = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.HARDWARE, false)
+        org.junit.Assume.assumeNotNull(record, art)
+        val metadata = MediaMetadata.Builder()
+            .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, record)
+            .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art)
+            .build()
+        assertEquals(300, metadata.embeddedArt("com.spotify.music")?.width)
     }
 
     @Test fun decoderPreservesNativePixelsAndEnforcesLimit() {

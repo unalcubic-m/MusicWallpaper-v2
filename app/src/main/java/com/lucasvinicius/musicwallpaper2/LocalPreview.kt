@@ -15,12 +15,28 @@ internal val Bitmap.pixelCount: Long get() = width.toLong() * height
 
 // A player can provide both a small album thumbnail and a larger ART or DISPLAY_ICON.
 // Prefer the most source pixels. For ties prefer the album field.
-internal fun MediaMetadata.embeddedArt(): Bitmap? =
+internal fun MediaMetadata.embeddedArt(player: String): Bitmap? =
     listOfNotNull(
         getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART),
         getBitmap(MediaMetadata.METADATA_KEY_ART),
         getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-    ).filterNot { it.isRecycled }.maxByOrNull { it.pixelCount }
+    ).filter { it.isUsableArt(player) }.maxByOrNull { it.pixelCount }
+
+private fun Bitmap.isUsableArt(player: String): Boolean {
+    if (isRecycled) return false
+    if (!PlayerArtwork.canBePlaceholder(player, width, height)) return true
+    return try {
+        // Hardware pixels need a software copy for sampling. Keep the original for display.
+        val sample = if (config == Bitmap.Config.HARDWARE) {
+            Bitmap.createScaledBitmap(this, 96, 96, false)
+                .copy(Bitmap.Config.ARGB_8888, false) ?: return false
+        } else this
+        !PlayerArtwork.isPlaceholder(player, sample.width, sample.height, sample::getPixel)
+    } catch (_: RuntimeException) {
+        // A failed readback should only exclude this metadata field.
+        false
+    }
+}
 
 // Observe only selected players while the settings screen is in the foreground.
 // Never read notification contents or start an artwork search from the activity.
@@ -67,7 +83,7 @@ internal class LocalPreview(context: Context, private val render: (Bitmap?) -> U
         if (!started) return
         if (!access.isNotificationListenerAccessGranted(component)) return stop()
         val selected = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-        render(selected?.metadata?.embeddedArt())
+        render(selected?.metadata?.embeddedArt(selected.packageName))
     }
 
     fun stop() {
